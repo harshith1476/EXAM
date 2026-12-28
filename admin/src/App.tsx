@@ -166,7 +166,7 @@ export default function App() {
   }
 
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter basename="/admin">
       <Routes>
         <Route path="/login" element={admin ? <Navigate to="/" /> : <LoginPage onAuth={setAdmin} />} />
         <Route
