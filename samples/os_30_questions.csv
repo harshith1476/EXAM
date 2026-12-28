@@ -1,0 +1,31 @@
+text,optionA,optionB,optionC,optionD,correct
+"Which scheduling algorithm can cause starvation?","Round Robin","FCFS","Priority Scheduling","FIFO",C
+"What is the primary purpose of a page table?","CPU scheduling","Virtual-to-physical address translation","Disk formatting","Deadlock detection",B
+"Which system call creates a new process in UNIX?","exec()","fork()","wait()","exit()",B
+"What is thrashing in virtual memory?","Excessive paging activity","Fast context switching","Disk fragmentation","CPU overheating",A
+"Which of the following is NOT a Coffman condition for deadlock?","Mutual Exclusion","Hold and Wait","Preemption","Circular Wait",C
+"Which page replacement algorithm suffers from Belady's Anomaly?","LRU","Optimal","FIFO","LFU",C
+"What does a semaphore primarily solve?","Memory allocation","Process synchronization","Disk scheduling","File compression",B
+"In UNIX, what is a zombie process?","A process waiting for I/O","A terminated process whose parent has not called wait()","A background daemon","A process in deadlock",B
+"Which disk scheduling algorithm moves the head in one direction and reverses at the end?","FCFS","SSTF","SCAN","C-LOOK",C
+"What is the role of the Translation Lookaside Buffer (TLB)?","Store file descriptors","Cache recent page table entries","Schedule threads","Manage swap space",B
+"Which IPC mechanism is fastest for processes on the same machine?","Pipes","Sockets","Shared Memory","Message Queues",C
+"What is a critical section?","Boot sector of a disk","Code segment accessing shared resources","Kernel panic handler","Interrupt vector table",B
+"Which scheduling algorithm gives the minimum average waiting time for a given set of processes?","FCFS","Round Robin","Shortest Job First (SJF)","Priority",C
+"What happens when a page fault occurs?","The process terminates immediately","The OS loads the required page from disk into RAM","The CPU resets","The cache is flushed",B
+"Which memory allocation strategy suffers from external fragmentation?","Paging","Segmentation","Virtual Memory","TLB",B
+"What is the purpose of the Banker's Algorithm?","Deadlock prevention","Deadlock avoidance","Deadlock detection","Deadlock recovery",B
+"In Round Robin scheduling, what happens if the time quantum is very large?","It behaves like SJF","It behaves like FCFS","It causes starvation","Context switches increase",B
+"Which register holds the base address of the page table?","Program Counter","Page Table Base Register (PTBR)","Stack Pointer","Accumulator",B
+"What is a thread?","A separate program on disk","A lightweight unit of execution within a process","A hardware interrupt","A type of file system",B
+"Which of the following is shared among threads of the same process?","Stack","Registers","Code and Heap","Program Counter",C
+"What does chmod 755 file.sh do in Linux?","Deletes the file","Sets rwxr-xr-x permissions","Compresses the file","Changes file owner",B
+"Which data structure is used by the OS to keep track of each process?","Page Table","Process Control Block (PCB)","Inode","FAT",B
+"What is internal fragmentation?","Unused space between partitions","Unused space inside an allocated memory block","Corrupted disk sectors","Missing page frames",B
+"Which system call replaces the current process image with a new one?","fork()","exec()","wait()","kill()",B
+"What is the main advantage of multi-level feedback queue scheduling?","No context switching","Adapts to process behavior and prevents starvation","Requires no timer","Always non-preemptive",B
+"In a file system, what does an inode store?","File name only","File metadata and block pointers","User passwords","Network routes",B
+"Which lock causes a thread to repeatedly check if the lock is available?","Mutex","Spinlock","Semaphore","Monitor",B
+"What is context switching?","Changing the CPU clock speed","Saving the state of one process and loading another","Swapping disks","Rebooting the kernel",B
+"Which of the following is a non-preemptive scheduling algorithm?","Round Robin","SRTF","FCFS","Preemptive Priority",C
+"What is the purpose of aging in CPU scheduling?","Increase memory size","Gradually increase priority of waiting processes to prevent starvation","Reduce disk seek time","Terminate old processes",B

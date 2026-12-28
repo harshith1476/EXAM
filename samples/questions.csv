@@ -1,0 +1,4 @@
+text,optionA,optionB,optionC,optionD,correct
+"Which scheduling algorithm can cause starvation?","Round Robin","FCFS","Priority Scheduling","SJF (non-preemptive)",C
+"What is the primary purpose of a page table?","CPU scheduling","Virtual-to-physical address translation","Disk formatting","Deadlock detection",B
+"Which system call creates a new process in UNIX?","exec()","fork()","wait()","exit()",B
