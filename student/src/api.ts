@@ -1,3 +1,5 @@
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
@@ -5,7 +7,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
   headers.set('X-Requested-With', 'XMLHttpRequest');
 
-  const res = await fetch(path, {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, {
     ...options,
     headers,
     credentials: 'include',

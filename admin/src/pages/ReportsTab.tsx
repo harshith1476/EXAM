@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../api';
+import { API_BASE, apiFetch } from '../api';
 
 interface ReportRow {
   rank: number;
@@ -52,7 +52,7 @@ export function ReportsTab() {
   function exportUrl(format: 'xlsx' | 'csv') {
     const params = new URLSearchParams({ format });
     if (section) params.set('section', section);
-    return `/api/admin/reports/export?${params.toString()}`;
+    return `${API_BASE}/api/admin/reports/export?${params.toString()}`;
   }
 
   return (

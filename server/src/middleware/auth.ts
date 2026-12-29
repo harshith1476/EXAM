@@ -22,10 +22,11 @@ export function signToken(payload: AuthPayload): string {
 }
 
 export function cookieOptions() {
+  const isProd = env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax' as const,
+    secure: isProd,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
     path: '/',
     maxAge: 12 * 60 * 60 * 1000,
   };
