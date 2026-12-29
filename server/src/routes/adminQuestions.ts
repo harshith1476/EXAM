@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import * as XLSX from 'xlsx';
+import mammoth from 'mammoth';
 import { z } from 'zod';
 import { Question } from '../models/Question.js';
 import { requireAdmin } from '../middleware/auth.js';
@@ -32,6 +33,79 @@ function parseCorrectIndex(raw: string): number {
   if (upper === 'C' || upper === '2') return 2;
   if (upper === 'D' || upper === '3') return 3;
   return -1;
+}
+
+/**
+ * Parses MCQ blocks from plain text extracted from Word (.docx) or PDF (.pdf).
+ * Supports format:
+ *   1. Question text
+ *   A) Option 1
+ *   B) Option 2
+ *   C) Option 3
+ *   D) Option 4
+ *   Answer: B
+ */
+function parseQuestionsFromText(
+  rawText: string,
+  defaultSetName: string
+): Array<{
+  text: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  setName: string;
+}> {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const results: Array<{
+    text: string;
+    options: [string, string, string, string];
+    correctIndex: number;
+    setName: string;
+  }> = [];
+
+  let qText = '';
+  let opts: string[] = [];
+  let correctIndex = -1;
+
+  const flush = () => {
+    if (qText && opts.length === 4 && correctIndex >= 0 && correctIndex <= 3) {
+      results.push({
+        text: qText.trim(),
+        options: [opts[0].trim(), opts[1].trim(), opts[2].trim(), opts[3].trim()],
+        correctIndex,
+        setName: defaultSetName,
+      });
+    }
+    qText = '';
+    opts = [];
+    correctIndex = -1;
+  };
+
+  for (const line of lines) {
+    const ansMatch = line.match(/^(?:answer|ans|correct(?:\s*answer|\s*option)?)\s*[:\-]\s*([A-Da-d0-3])\b/i);
+    if (ansMatch) {
+      correctIndex = parseCorrectIndex(ansMatch[1]);
+      flush();
+      continue;
+    }
+
+    const optMatch = line.match(/^\(?([A-Da-d])[\)\.\:]\s+(.+)$/);
+    if (optMatch && opts.length < 4) {
+      opts.push(optMatch[2]);
+      continue;
+    }
+
+    if (opts.length === 0) {
+      const cleaned = line.replace(/^(?:Q\s*)?\d+[\)\.\:]\s*/i, '');
+      qText = qText ? `${qText} ${cleaned}` : cleaned;
+    }
+  }
+  flush();
+
+  return results;
 }
 
 router.get('/', async (req, res) => {
@@ -83,56 +157,79 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     return;
   }
 
-  const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) {
-    res.status(400).json({ error: 'Empty spreadsheet' });
-    return;
-  }
+  const defaultSetName =
+    typeof req.body?.setName === 'string' && req.body.setName.trim()
+      ? req.body.setName.trim().toUpperCase()
+      : 'SET A';
 
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[sheetName], {
-    defval: '',
-  });
+  const ext = (req.file.originalname.split('.').pop() || '').toLowerCase();
 
-  const validQuestions: Array<{
+  let validQuestions: Array<{
     text: string;
     options: [string, string, string, string];
     correctIndex: number;
     setName: string;
   }> = [];
-  const defaultSetName =
-    typeof req.body?.setName === 'string' && req.body.setName.trim()
-      ? req.body.setName.trim().toUpperCase()
-      : 'SET A';
   const errors: string[] = [];
 
-  rawRows.forEach((row, idx) => {
-    const n: Record<string, string> = {};
-    for (const [k, v] of Object.entries(row)) {
-      n[k.trim().toLowerCase().replace(/[^a-z0-9]/g, '')] = String(v ?? '').trim();
-    }
-
-    const correctRaw = n.correctindex || n.correct || n.answer || '';
-    const correctIndex = parseCorrectIndex(correctRaw);
-    const candidate = {
-      text: n.text || n.question || '',
-      options: [
-        n.optiona || n.option1 || n.a || '',
-        n.optionb || n.option2 || n.b || '',
-        n.optionc || n.option3 || n.c || '',
-        n.optiond || n.option4 || n.d || '',
-      ],
-      correctIndex,
-      setName: n.setname || n.set || defaultSetName,
+  if (ext === 'docx' || ext === 'doc') {
+    const result = await mammoth.extractRawText({ buffer: req.file.buffer });
+    validQuestions = parseQuestionsFromText(result.value, defaultSetName);
+  } else if (ext === 'pdf') {
+    const pdfParseMod = (await import('pdf-parse')) as unknown as {
+      default?: (buf: Buffer) => Promise<{ text: string }>;
+      PDFParse?: new (opts: { data: Buffer }) => { getText: () => Promise<{ text: string }> };
     };
-
-    const parsed = questionSchema.safeParse(candidate);
-    if (!parsed.success) {
-      errors.push(`Row ${idx + 2}: invalid question or options`);
-    } else {
-      validQuestions.push(parsed.data);
+    let extractedText = '';
+    if (typeof pdfParseMod.default === 'function') {
+      const data = await pdfParseMod.default(req.file.buffer);
+      extractedText = data.text;
+    } else if (pdfParseMod.PDFParse) {
+      const parser = new pdfParseMod.PDFParse({ data: req.file.buffer });
+      const data = await parser.getText();
+      extractedText = data.text;
     }
-  });
+    validQuestions = parseQuestionsFromText(extractedText, defaultSetName);
+  } else {
+    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) {
+      res.status(400).json({ error: 'Empty spreadsheet' });
+      return;
+    }
+
+    const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[sheetName], {
+      defval: '',
+    });
+
+    rawRows.forEach((row, idx) => {
+      const n: Record<string, string> = {};
+      for (const [k, v] of Object.entries(row)) {
+        n[k.trim().toLowerCase().replace(/[^a-z0-9]/g, '')] = String(v ?? '').trim();
+      }
+
+      const correctRaw = n.correctindex || n.correct || n.answer || '';
+      const correctIndex = parseCorrectIndex(correctRaw);
+      const candidate = {
+        text: n.text || n.question || '',
+        options: [
+          n.optiona || n.option1 || n.a || '',
+          n.optionb || n.option2 || n.b || '',
+          n.optionc || n.option3 || n.c || '',
+          n.optiond || n.option4 || n.d || '',
+        ],
+        correctIndex,
+        setName: n.setname || n.set || defaultSetName,
+      };
+
+      const parsed = questionSchema.safeParse(candidate);
+      if (!parsed.success) {
+        errors.push(`Row ${idx + 2}: invalid question or options`);
+      } else {
+        validQuestions.push(parsed.data);
+      }
+    });
+  }
 
   if (validQuestions.length === 0) {
     res.status(400).json({ error: 'No valid questions found', details: errors.slice(0, 10) });

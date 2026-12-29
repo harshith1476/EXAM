@@ -113,7 +113,7 @@ export function QuestionsTab() {
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Question Bank ({questions.length})</h2>
           <p className="text-sm text-slate-500">
-            Upload CSV/Excel (<code>text, optionA, optionB, optionC, optionD, correct</code>) into a Set or add manually.
+            Upload <strong>CSV, Excel, Word (.docx), or PDF</strong> into a Set, or add manually.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -132,9 +132,9 @@ export function QuestionsTab() {
             placeholder="Filter Set"
             className="w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
           />
-          <label className="px-4 py-2 bg-[#113285] text-white rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-900">
-            Upload CSV / Excel
-            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleUpload} className="hidden" />
+          <label className="px-4 py-2 bg-[#113285] text-white rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-900 whitespace-nowrap">
+            Upload CSV / Excel / Word / PDF
+            <input type="file" accept=".csv,.xlsx,.xls,.docx,.doc,.pdf" onChange={handleUpload} className="hidden" />
           </label>
         </div>
       </div>
