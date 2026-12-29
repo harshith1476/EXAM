@@ -6,10 +6,13 @@ interface QuestionItem {
   text: string;
   options: [string, string, string, string];
   correctIndex: number;
+  setName?: string;
 }
 
 export function QuestionsTab() {
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [setName, setSetName] = useState('SET A');
+  const [filterSet, setFilterSet] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [options, setOptions] = useState<[string, string, string, string]>(['', '', '', '']);
@@ -19,13 +22,14 @@ export function QuestionsTab() {
   const [error, setError] = useState('');
 
   async function load() {
-    const res = await apiFetch<{ questions: QuestionItem[] }>('/api/admin/questions');
+    const q = filterSet ? `?setName=${encodeURIComponent(filterSet)}` : '';
+    const res = await apiFetch<{ questions: QuestionItem[] }>(`/api/admin/questions${q}`);
     setQuestions(res.questions);
   }
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
-  }, []);
+  }, [filterSet]);
 
   function resetForm() {
     setEditingId(null);
@@ -42,13 +46,13 @@ export function QuestionsTab() {
       if (editingId) {
         await apiFetch(`/api/admin/questions/${editingId}`, {
           method: 'PUT',
-          body: JSON.stringify({ text, options, correctIndex }),
+          body: JSON.stringify({ text, options, correctIndex, setName }),
         });
         setMessage('Question updated.');
       } else {
         await apiFetch('/api/admin/questions', {
           method: 'POST',
-          body: JSON.stringify({ text, options, correctIndex }),
+          body: JSON.stringify({ text, options, correctIndex, setName }),
         });
         setMessage('Question added.');
       }
@@ -62,16 +66,27 @@ export function QuestionsTab() {
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const chosenSet = window.prompt(
+      'Which Set do you want to upload these questions to? (e.g. SET A, SET B)',
+      setName || 'SET A'
+    );
+    if (!chosenSet || !chosenSet.trim()) {
+      e.target.value = '';
+      return;
+    }
+    const targetSet = chosenSet.trim().toUpperCase();
+    setSetName(targetSet);
     setError('');
     setMessage('');
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('setName', targetSet);
       const res = await apiFetch<{ imported: number; skipped: number }>('/api/admin/questions/upload', {
         method: 'POST',
         body: formData,
       });
-      setMessage(`Imported ${res.imported} questions (${res.skipped} skipped).`);
+      setMessage(`Imported ${res.imported} questions into ${targetSet} (${res.skipped} skipped).`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
@@ -98,13 +113,30 @@ export function QuestionsTab() {
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Question Bank ({questions.length})</h2>
           <p className="text-sm text-slate-500">
-            Upload CSV/Excel (<code>text, optionA, optionB, optionC, optionD, correct</code>) or add manually.
+            Upload CSV/Excel (<code>text, optionA, optionB, optionC, optionD, correct</code>) into a Set or add manually.
           </p>
         </div>
-        <label className="px-4 py-2 bg-[#113285] text-white rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-900">
-          Upload CSV / Excel
-          <input type="file" accept=".csv,.xlsx,.xls" onChange={handleUpload} className="hidden" />
-        </label>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={setName}
+            onChange={(e) => setSetName(e.target.value.toUpperCase())}
+            placeholder="SET A"
+            className="w-24 rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-semibold"
+            title="Target Set for upload/add"
+          />
+          <input
+            type="text"
+            value={filterSet}
+            onChange={(e) => setFilterSet(e.target.value.toUpperCase())}
+            placeholder="Filter Set"
+            className="w-28 rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+          />
+          <label className="px-4 py-2 bg-[#113285] text-white rounded-lg text-sm font-medium cursor-pointer hover:bg-blue-900">
+            Upload CSV / Excel
+            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleUpload} className="hidden" />
+          </label>
+        </div>
       </div>
 
       {message && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm">{message}</div>}
@@ -172,6 +204,9 @@ export function QuestionsTab() {
             <div className="flex items-start justify-between gap-4">
               <p className="text-sm font-medium text-slate-900">
                 <span className="text-slate-400 mr-2">#{i + 1}</span>
+                <span className="inline-block px-2 py-0.5 mr-2 rounded bg-blue-50 text-[#113285] text-xs font-semibold">
+                  {q.setName || 'SET A'}
+                </span>
                 {q.text}
               </p>
               <div className="flex items-center gap-3 shrink-0 text-xs">

@@ -2,6 +2,7 @@ import mongoose, { Schema, type Document } from 'mongoose';
 
 export interface ISectionWindow {
   section: string;
+  setName: string;
   startTime: Date;
   endTime: Date;
   isAvailable: boolean;
@@ -23,6 +24,7 @@ export interface IExam extends Document {
 const sectionWindowSchema = new Schema<ISectionWindow>(
   {
     section: { type: String, required: true, trim: true, uppercase: true },
+    setName: { type: String, default: 'SET A', trim: true, uppercase: true },
     startTime: { type: Date, required: true },
     endTime: { type: Date, required: true },
     isAvailable: { type: Boolean, default: true },

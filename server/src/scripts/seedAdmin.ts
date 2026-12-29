@@ -7,7 +7,7 @@ import { Exam } from '../models/Exam.js';
 export async function seedAdminAndDefaults(): Promise<void> {
   await connectDB();
 
-  const existingAdmin = await Admin.findOne({ email: env.ADMIN_EMAIL.toLowerCase() });
+  const existingAdmin = await Admin.findOne();
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 12);
 
   if (!existingAdmin) {
@@ -17,9 +17,10 @@ export async function seedAdminAndDefaults(): Promise<void> {
     });
     console.log(`Seeded admin: ${env.ADMIN_EMAIL}`);
   } else {
+    existingAdmin.email = env.ADMIN_EMAIL.toLowerCase();
     existingAdmin.passwordHash = passwordHash;
     await existingAdmin.save();
-    console.log(`Updated admin password for: ${env.ADMIN_EMAIL}`);
+    console.log(`Updated admin credentials for: ${env.ADMIN_EMAIL}`);
   }
 
   const existingExam = await Exam.findOne();

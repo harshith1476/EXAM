@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 
 interface SectionWindow {
   section: string;
+  setName?: string;
   startTime: string;
   endTime: string;
   isAvailable: boolean;
@@ -81,6 +82,7 @@ export function ExamSettingsTab() {
         ...config.sectionWindows,
         {
           section,
+          setName: 'SET A',
           startTime: now.toISOString(),
           endTime: later.toISOString(),
           isAvailable: true,
@@ -98,11 +100,6 @@ export function ExamSettingsTab() {
         </p>
       </div>
 
-      {config.isLocked && (
-        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-          Settings are locked because at least one student attempt has already started.
-        </div>
-      )}
       {message && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm">{message}</div>}
       {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
@@ -111,20 +108,18 @@ export function ExamSettingsTab() {
           <label className="block text-xs font-medium text-slate-600 mb-1">Exam Title</label>
           <input
             type="text"
-            disabled={config.isLocked}
             value={config.title}
             onChange={(e) => setConfig({ ...config, title: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">Question Count</label>
           <input
             type="number"
-            disabled={config.isLocked}
             value={config.questionCount}
             onChange={(e) => setConfig({ ...config, questionCount: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         <div>
@@ -132,37 +127,33 @@ export function ExamSettingsTab() {
           <input
             type="number"
             step="0.25"
-            disabled={config.isLocked}
             value={config.marksPerQuestion}
             onChange={(e) => setConfig({ ...config, marksPerQuestion: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">Time Per Question (sec)</label>
           <input
             type="number"
-            disabled={config.isLocked}
             value={config.timePerQuestionSec}
             onChange={(e) => setConfig({ ...config, timePerQuestionSec: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">Violation Limit (auto-submit)</label>
           <input
             type="number"
-            disabled={config.isLocked}
             value={config.violationLimit}
             onChange={(e) => setConfig({ ...config, violationLimit: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         <div className="sm:col-span-2 flex items-center gap-2">
           <input
             type="checkbox"
             id="seb"
-            disabled={config.isLocked}
             checked={config.requireSafeExamBrowser}
             onChange={(e) => setConfig({ ...config, requireSafeExamBrowser: e.target.checked })}
           />
@@ -180,9 +171,8 @@ export function ExamSettingsTab() {
               <button
                 key={sec}
                 type="button"
-                disabled={config.isLocked}
                 onClick={() => addWindow(sec)}
-                className="px-2.5 py-1 text-xs border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-50"
+                className="px-2.5 py-1 text-xs border border-slate-300 rounded-md hover:bg-slate-50"
               >
                 + {sec}
               </button>
@@ -195,8 +185,9 @@ export function ExamSettingsTab() {
             No section windows configured yet. Add sections in the <strong>Sections</strong> tab (or upload a roster), then click a section button above to set its Start Time and End Time.
           </p>
         ) : (
-          <div className="hidden sm:grid sm:grid-cols-4 gap-3 text-xs font-medium text-slate-500 pt-2">
+          <div className="hidden sm:grid sm:grid-cols-5 gap-3 text-xs font-medium text-slate-500 pt-2">
             <span>Section</span>
+            <span>Question Set</span>
             <span>Start Time (IST)</span>
             <span>End Time (IST)</span>
             <span>Status</span>
@@ -204,11 +195,21 @@ export function ExamSettingsTab() {
         )}
 
         {config.sectionWindows.map((w, idx) => (
-          <div key={w.section} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-center border-t border-slate-100 pt-3">
+          <div key={w.section} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-center border-t border-slate-100 pt-3">
             <span className="font-semibold text-sm text-slate-800">{w.section}</span>
             <input
+              type="text"
+              value={w.setName || 'SET A'}
+              onChange={(e) => {
+                const next = [...config.sectionWindows];
+                next[idx] = { ...w, setName: e.target.value.toUpperCase() };
+                setConfig({ ...config, sectionWindows: next });
+              }}
+              placeholder="SET A"
+              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase"
+            />
+            <input
               type="datetime-local"
-              disabled={config.isLocked}
               value={toIstInput(w.startTime)}
               onChange={(e) => {
                 const next = [...config.sectionWindows];
@@ -219,7 +220,6 @@ export function ExamSettingsTab() {
             />
             <input
               type="datetime-local"
-              disabled={config.isLocked}
               value={toIstInput(w.endTime)}
               onChange={(e) => {
                 const next = [...config.sectionWindows];
@@ -231,7 +231,6 @@ export function ExamSettingsTab() {
             <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
-                disabled={config.isLocked}
                 checked={w.isAvailable}
                 onChange={(e) => {
                   const next = [...config.sectionWindows];
@@ -247,8 +246,7 @@ export function ExamSettingsTab() {
 
       <button
         type="submit"
-        disabled={config.isLocked}
-        className="px-5 py-2.5 bg-[#113285] text-white rounded-lg text-sm font-medium hover:bg-blue-900 disabled:opacity-50"
+        className="px-5 py-2.5 bg-[#113285] text-white rounded-lg text-sm font-medium hover:bg-blue-900"
       >
         Save Settings
       </button>

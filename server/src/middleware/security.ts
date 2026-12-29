@@ -17,9 +17,15 @@ export const helmetMiddleware = helmet({
 
 const allowedOrigins = new Set([env.STUDENT_ORIGIN, env.ADMIN_ORIGIN]);
 
+function isAllowedOrigin(origin?: string): boolean {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+  return env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
 export const corsMiddleware = cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) {
+    if (isAllowedOrigin(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -80,7 +86,7 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction):
   }
 
   const origin = req.headers.origin;
-  if (origin && !allowedOrigins.has(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     res.status(403).json({ error: 'Invalid origin' });
     return;
   }

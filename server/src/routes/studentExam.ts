@@ -98,9 +98,10 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const allQuestions = await Question.find().lean();
+  const targetSet = window.setName || 'SET A';
+  const allQuestions = await Question.find({ setName: targetSet }).lean();
   if (allQuestions.length < exam.questionCount) {
-    res.status(400).json({ error: 'Not enough questions in the question bank' });
+    res.status(400).json({ error: `Not enough questions in ${targetSet}` });
     return;
   }
 

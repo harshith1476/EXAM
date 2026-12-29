@@ -22,6 +22,7 @@ const questionSchema = z.object({
     z.string().trim().min(1),
   ]),
   correctIndex: z.coerce.number().int().min(0).max(3),
+  setName: z.string().trim().min(1).max(30).default('SET A').transform((s) => s.toUpperCase()),
 });
 
 function parseCorrectIndex(raw: string): number {
@@ -33,9 +34,14 @@ function parseCorrectIndex(raw: string): number {
   return -1;
 }
 
-router.get('/', async (_req, res) => {
-  const questions = await Question.find().sort({ createdAt: -1 }).lean();
-  res.json({ questions });
+router.get('/', async (req, res) => {
+  const filter: Record<string, unknown> = {};
+  if (typeof req.query.setName === 'string' && req.query.setName.trim()) {
+    filter.setName = req.query.setName.trim().toUpperCase();
+  }
+  const questions = await Question.find(filter).sort({ createdAt: -1 }).lean();
+  const sets = await Question.distinct('setName');
+  res.json({ questions, sets });
 });
 
 router.post('/', async (req, res) => {
@@ -92,7 +98,12 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     text: string;
     options: [string, string, string, string];
     correctIndex: number;
+    setName: string;
   }> = [];
+  const defaultSetName =
+    typeof req.body?.setName === 'string' && req.body.setName.trim()
+      ? req.body.setName.trim().toUpperCase()
+      : 'SET A';
   const errors: string[] = [];
 
   rawRows.forEach((row, idx) => {
@@ -112,6 +123,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         n.optiond || n.option4 || n.d || '',
       ],
       correctIndex,
+      setName: n.setname || n.set || defaultSetName,
     };
 
     const parsed = questionSchema.safeParse(candidate);

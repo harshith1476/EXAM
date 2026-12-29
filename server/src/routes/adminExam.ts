@@ -8,6 +8,7 @@ router.use(requireAdmin);
 
 const sectionWindowSchema = z.object({
   section: z.string().trim().min(1).transform((s) => s.toUpperCase()),
+  setName: z.string().trim().min(1).default('SET A').transform((s) => s.toUpperCase()),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),
   isAvailable: z.boolean(),
@@ -44,13 +45,6 @@ router.put('/', async (req, res) => {
     return;
   }
 
-  if (exam.isLocked) {
-    res.status(409).json({
-      error: 'Exam settings are locked because at least one attempt has already started.',
-    });
-    return;
-  }
-
   exam.title = parsed.data.title;
   exam.questionCount = parsed.data.questionCount;
   exam.marksPerQuestion = parsed.data.marksPerQuestion;
@@ -59,6 +53,7 @@ router.put('/', async (req, res) => {
   exam.requireSafeExamBrowser = parsed.data.requireSafeExamBrowser;
   exam.sectionWindows = parsed.data.sectionWindows.map((w) => ({
     section: w.section,
+    setName: w.setName || 'SET A',
     startTime: new Date(w.startTime),
     endTime: new Date(w.endTime),
     isAvailable: w.isAvailable,
