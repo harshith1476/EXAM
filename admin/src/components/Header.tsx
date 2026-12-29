@@ -11,7 +11,7 @@ export function Header({ rightSlot }: HeaderProps) {
         {/* Left Corner: Vignan Logo */}
         <div className="flex items-center shrink-0">
           <img
-            src="/admin/vignan-logo.png"
+            src="/vignan-logo.png"
             alt="Vignan's Foundation for Science, Technology & Research"
             className="h-12 sm:h-14 w-auto object-contain"
           />
