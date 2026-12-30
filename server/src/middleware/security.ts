@@ -15,11 +15,22 @@ export const helmetMiddleware = helmet({
   },
 });
 
-const allowedOrigins = new Set([env.STUDENT_ORIGIN, env.ADMIN_ORIGIN]);
+function normalizeOrigin(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+const allowedOrigins = new Set(
+  [
+    ...env.STUDENT_ORIGIN.split(','),
+    ...env.ADMIN_ORIGIN.split(','),
+  ]
+    .map(normalizeOrigin)
+    .filter(Boolean)
+);
 
 function isAllowedOrigin(origin?: string): boolean {
   if (!origin) return true;
-  if (allowedOrigins.has(origin)) return true;
+  if (allowedOrigins.has(normalizeOrigin(origin))) return true;
   return env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
@@ -28,6 +39,7 @@ export const corsMiddleware = cors({
     if (isAllowedOrigin(origin)) {
       callback(null, true);
     } else {
+      console.warn(`Blocked CORS origin: ${origin} | Allowed: ${[...allowedOrigins].join(', ')}`);
       callback(new Error('Not allowed by CORS'));
     }
   },
