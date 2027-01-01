@@ -9,10 +9,12 @@ interface ReportRow {
   score: number;
   correct: number;
   wrong: number;
-  unanswered: number;
   violations: number;
+  violationLimit: number;
+  violationsDisplay: string;
   timeTakenSec: number;
   submitType: string;
+  resultType: 'Success' | 'Malpractice';
 }
 
 interface ReportResponse {
@@ -122,7 +124,6 @@ export function ReportsTab() {
                   <th className="px-3 py-3 font-medium">Score</th>
                   <th className="px-3 py-3 font-medium">Correct</th>
                   <th className="px-3 py-3 font-medium">Wrong</th>
-                  <th className="px-3 py-3 font-medium">Unans.</th>
                   <th className="px-3 py-3 font-medium">Viol.</th>
                   <th className="px-3 py-3 font-medium">Time (s)</th>
                   <th className="px-3 py-3 font-medium">Type</th>
@@ -137,10 +138,21 @@ export function ReportsTab() {
                     <td className="px-3 py-2.5 font-bold">{r.score}</td>
                     <td className="px-3 py-2.5 text-emerald-700">{r.correct}</td>
                     <td className="px-3 py-2.5 text-red-600">{r.wrong}</td>
-                    <td className="px-3 py-2.5 text-slate-500">{r.unanswered}</td>
-                    <td className="px-3 py-2.5">{r.violations}</td>
+                    <td className="px-3 py-2.5 font-mono text-xs font-semibold">
+                      {r.violationsDisplay ?? `${r.violations}/${r.violationLimit ?? 3}`}
+                    </td>
                     <td className="px-3 py-2.5">{r.timeTakenSec}</td>
-                    <td className="px-3 py-2.5 text-xs">{r.submitType}</td>
+                    <td className="px-3 py-2.5">
+                      {r.resultType === 'Malpractice' ? (
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                          Malpractice
+                        </span>
+                      ) : (
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                          Success
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

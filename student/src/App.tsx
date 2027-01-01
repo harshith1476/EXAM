@@ -4,6 +4,7 @@ import { apiFetch } from './api';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ExamPage } from './pages/ExamPage';
+import { ReviewPage } from './pages/ReviewPage';
 
 interface StudentUser {
   id: string;
@@ -203,6 +204,7 @@ interface StudentExamItem {
     isAvailable: boolean;
   } | null;
   availabilityState?: 'open' | 'upcoming' | 'expired' | 'unavailable' | 'unscheduled';
+  canReview?: boolean;
   attempt: {
     _id?: string;
     setName?: string;
@@ -220,7 +222,7 @@ interface ExamStatusResponse {
 function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void }) {
   const [status, setStatus] = useState<ExamStatusResponse | null>(null);
   const [selectedExam, setSelectedExam] = useState<StudentExamItem | null>(null);
-  const [mode, setMode] = useState<'dashboard' | 'rules' | 'exam' | 'result'>('dashboard');
+  const [mode, setMode] = useState<'dashboard' | 'rules' | 'exam' | 'result' | 'review'>('dashboard');
   const [consent, setConsent] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [redirectSec, setRedirectSec] = useState<number | null>(null);
@@ -290,6 +292,13 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
         }
       />
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
+        {mode === 'review' && selectedExam && (
+          <ReviewPage
+            examId={selectedExam.id}
+            onBack={() => setMode('dashboard')}
+          />
+        )}
+
         {mode === 'exam' && (
           <ExamPage
             regNo={user.regNo}
@@ -537,13 +546,26 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                         </div>
 
                         {isSubmitted ? (
-                          <div className="text-right">
-                            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                              Score
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="text-right">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                Score
+                              </div>
+                              <div className="text-xl font-extrabold text-[#113285]">
+                                {ex.attempt?.score} / {(ex.questionCount * ex.marksPerQuestion).toFixed(2)}
+                              </div>
                             </div>
-                            <div className="text-xl font-extrabold text-[#113285]">
-                              {ex.attempt?.score} / {(ex.questionCount * ex.marksPerQuestion).toFixed(2)}
-                            </div>
+                            {ex.canReview && (
+                              <button
+                                onClick={() => {
+                                  setSelectedExam(ex);
+                                  setMode('review');
+                                }}
+                                className="px-4 py-2 rounded-lg border border-[#113285] text-[#113285] hover:bg-blue-50 text-xs font-semibold cursor-pointer"
+                              >
+                                Review Answers
+                              </button>
+                            )}
                           </div>
                         ) : isInProgress ? (
                           <button

@@ -70,6 +70,10 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       }
     }
 
+    const allWindowsClosed =
+      exam.sectionWindows.length > 0 &&
+      exam.sectionWindows.every((w) => now > new Date(w.endTime));
+
     return {
       id: exam._id,
       title: exam.title,
@@ -81,6 +85,7 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       createdAt: exam.createdAt,
       window,
       availabilityState,
+      canReview: Boolean(attempt?.status === 'submitted' && allWindowsClosed),
       attempt,
     };
   });
@@ -130,10 +135,10 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
   }
 
   const targetSet = window.setName || 'SET A';
+  // Enforce only ONE attempt per registration number for each exam
   let attempt = await Attempt.findOne({
     examId: exam._id,
-    studentId: student._id,
-    setName: targetSet,
+    regNo: student.regNo,
   });
 
   if (attempt) {
@@ -455,6 +460,68 @@ router.post('/violation', async (req: AuthenticatedRequest, res) => {
     violationCount: attempt.violationCount,
     violationLimit: exam.violationLimit,
     autoSubmitted: false,
+  });
+});
+
+// Answer Review: only available AFTER all section windows for the exam have closed
+router.get('/:examId/review', async (req: AuthenticatedRequest, res) => {
+  const exam = await Exam.findById(req.params.examId).lean();
+  if (!exam) {
+    res.status(404).json({ error: 'Exam not found' });
+    return;
+  }
+
+  const now = new Date();
+  const allWindowsClosed =
+    exam.sectionWindows.length > 0 &&
+    exam.sectionWindows.every((w) => now > new Date(w.endTime));
+
+  if (!allWindowsClosed) {
+    res.status(403).json({
+      error: 'Answer review is locked until the exam window closes for all students.',
+    });
+    return;
+  }
+
+  const attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: req.user!.sub,
+    status: 'submitted',
+  })
+    .sort({ submittedAt: -1 })
+    .lean();
+
+  if (!attempt) {
+    res.status(404).json({ error: 'No submitted attempt found for this exam.' });
+    return;
+  }
+
+  const items = attempt.items.map((item, idx) => {
+    const isAnswered = item.selectedOption !== null && item.selectedOption !== undefined;
+    const isCorrect = isAnswered && item.selectedOption === item.correctIndex;
+    return {
+      number: idx + 1,
+      questionText: item.questionText,
+      options: item.options,
+      selectedOption: isAnswered ? item.selectedOption : null,
+      correctIndex: item.correctIndex,
+      isCorrect,
+    };
+  });
+
+  res.json({
+    examTitle: exam.title,
+    score: attempt.score,
+    totalMarks: Number((exam.questionCount * exam.marksPerQuestion).toFixed(2)),
+    correctCount: attempt.correctCount,
+    wrongCount: attempt.wrongCount,
+    violationCount: attempt.violationCount,
+    violationLimit: exam.violationLimit,
+    resultType:
+      attempt.submitType === 'violation' || attempt.violationCount >= exam.violationLimit
+        ? 'Malpractice'
+        : 'Success',
+    items,
   });
 });
 

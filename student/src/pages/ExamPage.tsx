@@ -113,7 +113,7 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
           onFinished(res.score ?? 0);
         } else {
           setWarningMsg(
-            `Warning ${res.violationCount} of ${res.violationLimit}: ${type.replace('_', ' ')} detected. Further violations will auto-submit your exam.`
+            `Warning: violation ${res.violationCount}/${res.violationLimit} (${type.replace('_', ' ')} detected). Reaching ${res.violationLimit}/${res.violationLimit} will auto-submit your exam.`
           );
         }
       } catch {

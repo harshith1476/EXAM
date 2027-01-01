@@ -8,16 +8,22 @@ import { Attempt } from '../models/Attempt.js';
 const router = Router();
 router.use(requireAdmin);
 
-async function buildSectionReport(section?: string) {
-  const exam = await Exam.findOne().lean();
+async function buildSectionReport(section?: string, examId?: string) {
+  const exam = examId
+    ? await Exam.findById(examId).lean()
+    : await Exam.findOne().sort({ createdAt: -1 }).lean();
+
   if (!exam) {
     return {
+      violationLimit: 3,
       rows: [],
       absentees: [],
       summary: { count: 0, average: 0, highest: 0, lowest: 0, absenteeCount: 0 },
       perQuestion: [],
     };
   }
+
+  const violationLimit = exam.violationLimit || 3;
 
   const matchStage: Record<string, unknown> = {
     examId: exam._id,
@@ -27,8 +33,17 @@ async function buildSectionReport(section?: string) {
     matchStage.section = section;
   }
 
+  // Deduplicate by regNo (keep latest submitted attempt per student for this exam)
   const submittedAttempts = await Attempt.aggregate([
     { $match: matchStage },
+    { $sort: { submittedAt: -1, createdAt: -1 } },
+    {
+      $group: {
+        _id: '$regNo',
+        doc: { $first: '$$ROOT' },
+      },
+    },
+    { $replaceRoot: { newRoot: '$doc' } },
     {
       $project: {
         regNo: 1,
@@ -37,7 +52,6 @@ async function buildSectionReport(section?: string) {
         score: 1,
         correct: '$correctCount',
         wrong: '$wrongCount',
-        unanswered: '$unansweredCount',
         violations: '$violationCount',
         submitType: 1,
         timeTakenSec: {
@@ -55,7 +69,14 @@ async function buildSectionReport(section?: string) {
       currentRank = idx + 1;
       prevScore = r.score;
     }
-    return { ...r, rank: currentRank };
+    const isMalpractice = r.submitType === 'violation' || r.violations >= violationLimit;
+    return {
+      ...r,
+      rank: currentRank,
+      violationLimit,
+      violationsDisplay: `${r.violations}/${violationLimit}`,
+      resultType: isMalpractice ? 'Malpractice' : 'Success',
+    };
   });
 
   const rosterFilter = section ? { section } : {};
@@ -106,7 +127,7 @@ async function buildSectionReport(section?: string) {
     { $sort: { percentCorrect: 1 } },
   ]);
 
-  return { rows, absentees, summary, perQuestion };
+  return { violationLimit, rows, absentees, summary, perQuestion };
 }
 
 router.get('/', async (req, res) => {
@@ -114,8 +135,12 @@ router.get('/', async (req, res) => {
     typeof req.query.section === 'string' && req.query.section.trim()
       ? req.query.section.trim().toUpperCase()
       : undefined;
+  const examId =
+    typeof req.query.examId === 'string' && req.query.examId.trim()
+      ? req.query.examId.trim()
+      : undefined;
 
-  const report = await buildSectionReport(section);
+  const report = await buildSectionReport(section, examId);
   res.json(report);
 });
 
@@ -124,9 +149,13 @@ router.get('/export', async (req, res) => {
     typeof req.query.section === 'string' && req.query.section.trim()
       ? req.query.section.trim().toUpperCase()
       : undefined;
+  const examId =
+    typeof req.query.examId === 'string' && req.query.examId.trim()
+      ? req.query.examId.trim()
+      : undefined;
   const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
 
-  const report = await buildSectionReport(section);
+  const report = await buildSectionReport(section, examId);
   const sheetData = report.rows.map((r) => ({
     Rank: r.rank,
     RegNo: r.regNo,
@@ -135,10 +164,9 @@ router.get('/export', async (req, res) => {
     Score: r.score,
     Correct: r.correct,
     Wrong: r.wrong,
-    Unanswered: r.unanswered,
-    Violations: r.violations,
+    Violations: r.violationsDisplay,
     TimeTakenSec: r.timeTakenSec,
-    SubmitType: r.submitType,
+    Type: r.resultType,
   }));
 
   const wb = XLSX.utils.book_new();
