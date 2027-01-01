@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as XLSX from 'xlsx';
+import mongoose from 'mongoose';
 import { requireAdmin } from '../middleware/auth.js';
 import { Exam } from '../models/Exam.js';
 import { Roster } from '../models/Roster.js';
@@ -8,52 +9,47 @@ import { Attempt } from '../models/Attempt.js';
 const router = Router();
 router.use(requireAdmin);
 
-async function buildSectionReport(section?: string, examId?: string) {
-  const exam = examId
-    ? await Exam.findById(examId).lean()
-    : await Exam.findOne().sort({ createdAt: -1 }).lean();
-
-  if (!exam) {
-    return {
-      violationLimit: 3,
-      rows: [],
-      absentees: [],
-      summary: { count: 0, average: 0, highest: 0, lowest: 0, absenteeCount: 0 },
-      perQuestion: [],
-    };
-  }
-
-  const violationLimit = exam.violationLimit || 3;
+async function buildSectionReport(section?: string, examId?: string, setName?: string) {
+  const exams = await Exam.find().sort({ createdAt: -1 }).lean();
+  const examMap = new Map(exams.map((e) => [String(e._id), e]));
 
   const matchStage: Record<string, unknown> = {
-    examId: exam._id,
     status: 'submitted',
   };
+  if (examId && mongoose.isValidObjectId(examId)) {
+    matchStage.examId = new mongoose.Types.ObjectId(examId);
+  }
   if (section) {
     matchStage.section = section;
   }
+  if (setName) {
+    matchStage.setName = setName;
+  }
 
-  // Deduplicate by regNo (keep latest submitted attempt per student for this exam)
+  // Deduplicate by (examId, regNo) so each student appears once per exam
   const submittedAttempts = await Attempt.aggregate([
     { $match: matchStage },
     { $sort: { submittedAt: -1, createdAt: -1 } },
     {
       $group: {
-        _id: '$regNo',
+        _id: { examId: '$examId', regNo: '$regNo' },
         doc: { $first: '$$ROOT' },
       },
     },
     { $replaceRoot: { newRoot: '$doc' } },
     {
       $project: {
+        examId: 1,
         regNo: 1,
         name: '$studentName',
         section: 1,
+        setName: { $ifNull: ['$setName', 'SET A'] },
         score: 1,
         correct: '$correctCount',
         wrong: '$wrongCount',
         violations: '$violationCount',
         submitType: 1,
+        submittedAt: 1,
         timeTakenSec: {
           $round: [{ $divide: [{ $subtract: ['$submittedAt', '$startedAt'] }, 1000] }, 0],
         },
@@ -69,9 +65,13 @@ async function buildSectionReport(section?: string, examId?: string) {
       currentRank = idx + 1;
       prevScore = r.score;
     }
+    const examDoc = examMap.get(String(r.examId));
+    const violationLimit = examDoc?.violationLimit || 3;
     const isMalpractice = r.submitType === 'violation' || r.violations >= violationLimit;
     return {
       ...r,
+      examId: String(r.examId),
+      examTitle: examDoc?.title || 'Deleted Exam',
       rank: currentRank,
       violationLimit,
       violationsDisplay: `${r.violations}/${violationLimit}`,
@@ -127,7 +127,18 @@ async function buildSectionReport(section?: string, examId?: string) {
     { $sort: { percentCorrect: 1 } },
   ]);
 
-  return { violationLimit, rows, absentees, summary, perQuestion };
+  const distinctSets = await Attempt.distinct('setName', { status: 'submitted' });
+  const distinctSections = await Roster.distinct('section');
+
+  return {
+    exams: exams.map((e) => ({ _id: String(e._id), title: e.title })),
+    availableSets: distinctSets.filter(Boolean).sort(),
+    availableSections: distinctSections.filter(Boolean).sort(),
+    rows,
+    absentees,
+    summary,
+    perQuestion,
+  };
 }
 
 router.get('/', async (req, res) => {
@@ -139,8 +150,12 @@ router.get('/', async (req, res) => {
     typeof req.query.examId === 'string' && req.query.examId.trim()
       ? req.query.examId.trim()
       : undefined;
+  const setName =
+    typeof req.query.setName === 'string' && req.query.setName.trim()
+      ? req.query.setName.trim().toUpperCase()
+      : undefined;
 
-  const report = await buildSectionReport(section, examId);
+  const report = await buildSectionReport(section, examId, setName);
   res.json(report);
 });
 
@@ -153,11 +168,17 @@ router.get('/export', async (req, res) => {
     typeof req.query.examId === 'string' && req.query.examId.trim()
       ? req.query.examId.trim()
       : undefined;
+  const setName =
+    typeof req.query.setName === 'string' && req.query.setName.trim()
+      ? req.query.setName.trim().toUpperCase()
+      : undefined;
   const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
 
-  const report = await buildSectionReport(section, examId);
+  const report = await buildSectionReport(section, examId, setName);
   const sheetData = report.rows.map((r) => ({
     Rank: r.rank,
+    Exam: r.examTitle,
+    Set: r.setName,
     RegNo: r.regNo,
     Name: r.name,
     Section: r.section,
@@ -173,10 +194,11 @@ router.get('/export', async (req, res) => {
   const ws = XLSX.utils.json_to_sheet(sheetData);
   XLSX.utils.book_append_sheet(wb, ws, 'Results');
 
+  const suffix = [examId || 'all-exams', section || 'all-sec', setName || 'all-sets'].join('-');
   if (format === 'csv') {
     const csv = XLSX.utils.sheet_to_csv(ws);
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="report-${section || 'all'}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="report-${suffix}.csv"`);
     res.send(csv);
     return;
   }
@@ -186,7 +208,7 @@ router.get('/export', async (req, res) => {
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  res.setHeader('Content-Disposition', `attachment; filename="report-${section || 'all'}.xlsx"`);
+  res.setHeader('Content-Disposition', `attachment; filename="report-${suffix}.xlsx"`);
   res.send(buf);
 });
 

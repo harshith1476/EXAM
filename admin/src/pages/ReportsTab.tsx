@@ -3,6 +3,9 @@ import { API_BASE, apiFetch } from '../api';
 
 interface ReportRow {
   rank: number;
+  examId: string;
+  examTitle: string;
+  setName: string;
   regNo: string;
   name: string;
   section: string;
@@ -18,6 +21,9 @@ interface ReportRow {
 }
 
 interface ReportResponse {
+  exams: Array<{ _id: string; title: string }>;
+  availableSets: string[];
+  availableSections: string[];
   rows: ReportRow[];
   absentees: Array<{ regNo: string; name: string; section: string }>;
   summary: {
@@ -37,23 +43,31 @@ interface ReportResponse {
 }
 
 export function ReportsTab() {
+  const [examId, setExamId] = useState('');
   const [section, setSection] = useState('');
+  const [setName, setSetName] = useState('');
   const [data, setData] = useState<ReportResponse | null>(null);
   const [error, setError] = useState('');
 
   async function load() {
-    const q = section ? `?section=${encodeURIComponent(section)}` : '';
-    const res = await apiFetch<ReportResponse>(`/api/admin/reports${q}`);
+    const params = new URLSearchParams();
+    if (examId) params.set('examId', examId);
+    if (section) params.set('section', section);
+    if (setName) params.set('setName', setName);
+    const qs = params.toString();
+    const res = await apiFetch<ReportResponse>(`/api/admin/reports${qs ? `?${qs}` : ''}`);
     setData(res);
   }
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
-  }, [section]);
+  }, [examId, section, setName]);
 
   function exportUrl(format: 'xlsx' | 'csv') {
     const params = new URLSearchParams({ format });
+    if (examId) params.set('examId', examId);
     if (section) params.set('section', section);
+    if (setName) params.set('setName', setName);
     return `${API_BASE}/api/admin/reports/export?${params.toString()}`;
   }
 
@@ -62,16 +76,11 @@ export function ReportsTab() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Section Reports</h2>
-          <p className="text-sm text-slate-500">Aggregated scores, ranks, absentees, and per-question accuracy.</p>
+          <p className="text-sm text-slate-500">
+            All conducted exams and sets. Filter by exam, section, or set and export to Excel or CSV.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={section}
-            onChange={(e) => setSection(e.target.value.toUpperCase())}
-            placeholder="Filter section (e.g. CSE-A)"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-44"
-          />
           <a
             href={exportUrl('xlsx')}
             className="px-4 py-2 bg-[#113285] text-white rounded-lg text-sm font-medium hover:bg-blue-900"
@@ -85,6 +94,71 @@ export function ReportsTab() {
             Export CSV
           </a>
         </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-semibold uppercase text-slate-500">Exam</label>
+          <select
+            value={examId}
+            onChange={(e) => setExamId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm min-w-[180px]"
+          >
+            <option value="">All Exams</option>
+            {(data?.exams || []).map((ex) => (
+              <option key={ex._id} value={ex._id}>
+                {ex.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-semibold uppercase text-slate-500">Section</label>
+          <select
+            value={section}
+            onChange={(e) => setSection(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm min-w-[140px]"
+          >
+            <option value="">All Sections</option>
+            {(data?.availableSections || []).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-semibold uppercase text-slate-500">Set</label>
+          <select
+            value={setName}
+            onChange={(e) => setSetName(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm min-w-[120px]"
+          >
+            <option value="">All Sets</option>
+            {(data?.availableSets || []).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {(examId || section || setName) && (
+          <button
+            type="button"
+            onClick={() => {
+              setExamId('');
+              setSection('');
+              setSetName('');
+            }}
+            className="self-end px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg cursor-pointer"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
@@ -119,8 +193,11 @@ export function ReportsTab() {
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
                   <th className="px-3 py-3 font-medium">Rank</th>
+                  <th className="px-3 py-3 font-medium">Exam</th>
+                  <th className="px-3 py-3 font-medium">Set</th>
                   <th className="px-3 py-3 font-medium">Reg. No</th>
                   <th className="px-3 py-3 font-medium">Name</th>
+                  <th className="px-3 py-3 font-medium">Section</th>
                   <th className="px-3 py-3 font-medium">Score</th>
                   <th className="px-3 py-3 font-medium">Correct</th>
                   <th className="px-3 py-3 font-medium">Wrong</th>
@@ -131,10 +208,17 @@ export function ReportsTab() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.rows.map((r) => (
-                  <tr key={r.regNo}>
+                  <tr key={`${r.examId}-${r.regNo}`}>
                     <td className="px-3 py-2.5 font-semibold">{r.rank}</td>
+                    <td className="px-3 py-2.5 font-medium text-slate-900">{r.examTitle}</td>
+                    <td className="px-3 py-2.5">
+                      <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#113285] text-xs font-bold uppercase">
+                        {r.setName}
+                      </span>
+                    </td>
                     <td className="px-3 py-2.5 font-mono text-xs">{r.regNo}</td>
                     <td className="px-3 py-2.5">{r.name}</td>
+                    <td className="px-3 py-2.5">{r.section}</td>
                     <td className="px-3 py-2.5 font-bold">{r.score}</td>
                     <td className="px-3 py-2.5 text-emerald-700">{r.correct}</td>
                     <td className="px-3 py-2.5 text-red-600">{r.wrong}</td>
@@ -155,6 +239,13 @@ export function ReportsTab() {
                     </td>
                   </tr>
                 ))}
+                {data.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={12} className="px-4 py-6 text-center text-slate-500">
+                      No submitted attempts match the selected filters.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
