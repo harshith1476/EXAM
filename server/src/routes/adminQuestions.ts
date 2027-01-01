@@ -142,6 +142,16 @@ router.put('/:id', async (req, res) => {
   res.json({ question });
 });
 
+router.delete('/set/:setName', async (req, res) => {
+  const setName = decodeURIComponent(req.params.setName).trim().toUpperCase();
+  if (!setName) {
+    res.status(400).json({ error: 'Set name is required' });
+    return;
+  }
+  const result = await Question.deleteMany({ setName });
+  res.json({ ok: true, setName, deletedCount: result.deletedCount });
+});
+
 router.delete('/:id', async (req, res) => {
   const deleted = await Question.findByIdAndDelete(req.params.id);
   if (!deleted) {

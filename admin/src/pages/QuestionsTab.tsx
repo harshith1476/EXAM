@@ -107,6 +107,34 @@ export function QuestionsTab() {
     await load();
   }
 
+  async function handleDeleteSet() {
+    const defaultTarget = filterSet.trim() || setName.trim() || 'SET A';
+    const chosen = window.prompt(
+      'Enter the Set name to delete ALL its questions (e.g. SET A, SET B):',
+      defaultTarget
+    );
+    if (!chosen || !chosen.trim()) return;
+    const targetSet = chosen.trim().toUpperCase();
+    if (!window.confirm(`Are you sure you want to delete ALL questions in "${targetSet}"?`)) {
+      return;
+    }
+    setError('');
+    setMessage('');
+    try {
+      const res = await apiFetch<{ deletedCount: number }>(
+        `/api/admin/questions/set/${encodeURIComponent(targetSet)}`,
+        { method: 'DELETE' }
+      );
+      setMessage(`Deleted ${res.deletedCount} question(s) from ${targetSet}.`);
+      if (filterSet.trim().toUpperCase() === targetSet) {
+        setFilterSet('');
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete set');
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -136,6 +164,13 @@ export function QuestionsTab() {
             Upload CSV / Excel / Word / PDF
             <input type="file" accept=".csv,.xlsx,.xls,.docx,.doc,.pdf" onChange={handleUpload} className="hidden" />
           </label>
+          <button
+            type="button"
+            onClick={handleDeleteSet}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 whitespace-nowrap cursor-pointer"
+          >
+            Delete Set
+          </button>
         </div>
       </div>
 
