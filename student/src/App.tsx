@@ -213,6 +213,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
   const [mode, setMode] = useState<'dashboard' | 'rules' | 'exam' | 'result'>('dashboard');
   const [consent, setConsent] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
+  const [redirectSec, setRedirectSec] = useState<number | null>(null);
 
   useEffect(() => {
     apiFetch<ExamStatusResponse>('/api/student/exam/status')
@@ -220,13 +221,24 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
         setStatus(res);
         if (res.attempt?.status === 'submitted') {
           setFinalScore(res.attempt.score);
-          setMode('result');
+          setMode('dashboard');
         } else if (res.attempt?.status === 'in_progress') {
           setMode('exam');
         }
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'result' || redirectSec === null) return;
+    if (redirectSec <= 0) {
+      setMode('dashboard');
+      setRedirectSec(null);
+      return;
+    }
+    const id = setTimeout(() => setRedirectSec((s) => (s !== null ? s - 1 : null)), 1000);
+    return () => clearTimeout(id);
+  }, [mode, redirectSec]);
 
   async function handleLogout() {
     await apiFetch('/api/student/auth/logout', { method: 'POST' });
@@ -268,6 +280,10 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
             regNo={user.regNo}
             onFinished={(score) => {
               setFinalScore(score);
+              setStatus((prev) =>
+                prev ? { ...prev, attempt: { status: 'submitted', score } } : prev
+              );
+              setRedirectSec(5);
               setMode('result');
             }}
           />
@@ -305,8 +321,19 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                 </p>
               </div>
               <p className="text-xs text-slate-500">
-                Your response has been saved. You may now safely log out.
+                Your response has been saved.
+                {redirectSec !== null && ` Returning to your dashboard in ${redirectSec}s...`}
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setRedirectSec(null);
+                  setMode('dashboard');
+                }}
+                className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Go to Dashboard Now
+              </button>
             </div>
           </div>
         )}
@@ -493,20 +520,39 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-                    <p className="text-xs text-slate-500">
-                      Ensure a stable internet connection before proceeding to the instructions.
-                    </p>
-                    {status.exam.window.isAvailable ? (
-                      <button
-                        onClick={() => setMode('rules')}
-                        className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
-                      >
-                        Proceed to Rules →
-                      </button>
+                    {status.attempt?.status === 'submitted' ? (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                            ✓ Assessment Completed
+                          </span>
+                          <span className="text-sm font-bold text-[#113285]">
+                            Score: {finalScore ?? status.attempt.score} /{' '}
+                            {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                          </span>
+                        </div>
+                        <span className="text-xs text-slate-500">
+                          Your attempt has been submitted and recorded.
+                        </span>
+                      </>
                     ) : (
-                      <span className="px-4 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                        Exam is currently unavailable for your section
-                      </span>
+                      <>
+                        <p className="text-xs text-slate-500">
+                          Ensure a stable internet connection before proceeding to the instructions.
+                        </p>
+                        {status.exam.window.isAvailable ? (
+                          <button
+                            onClick={() => setMode('rules')}
+                            className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+                          >
+                            Proceed to Rules →
+                          </button>
+                        ) : (
+                          <span className="px-4 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                            Exam is currently unavailable for your section
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </>
