@@ -25,4 +25,12 @@ export async function connectDB(): Promise<void> {
 
   isConnected = true;
   console.log('Connected to MongoDB Atlas');
+
+  // Drop legacy unique index on attempts so students can take different sets (e.g. SET A and SET B)
+  try {
+    await mongoose.connection.collection('attempts').dropIndex('examId_1_studentId_1');
+    console.log('Dropped legacy index attempts.examId_1_studentId_1');
+  } catch {
+    // Index does not exist or already dropped
+  }
 }
