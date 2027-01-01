@@ -36,16 +36,19 @@ function fromIstInput(localStr: string): string {
 export function ExamSettingsTab() {
   const [config, setConfig] = useState<ExamConfig | null>(null);
   const [sections, setSections] = useState<string[]>([]);
+  const [availableSets, setAvailableSets] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   async function load() {
-    const [examRes, secRes] = await Promise.all([
+    const [examRes, secRes, qRes] = await Promise.all([
       apiFetch<{ exam: ExamConfig }>('/api/admin/exam'),
       apiFetch<{ sections: Array<{ name: string }> }>('/api/admin/sections'),
+      apiFetch<{ sets: string[] }>('/api/admin/questions'),
     ]);
     setConfig(examRes.exam);
     setSections(secRes.sections.map((s) => s.name));
+    setAvailableSets((qRes.sets || []).filter(Boolean).sort());
   }
 
   useEffect(() => {
@@ -197,17 +200,21 @@ export function ExamSettingsTab() {
         {config.sectionWindows.map((w, idx) => (
           <div key={w.section} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-center border-t border-slate-100 pt-3">
             <span className="font-semibold text-sm text-slate-800">{w.section}</span>
-            <input
-              type="text"
+            <select
               value={w.setName || 'SET A'}
               onChange={(e) => {
                 const next = [...config.sectionWindows];
-                next[idx] = { ...w, setName: e.target.value.toUpperCase() };
+                next[idx] = { ...w, setName: e.target.value };
                 setConfig({ ...config, sectionWindows: next });
               }}
-              placeholder="SET A"
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase"
-            />
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold uppercase"
+            >
+              {[...new Set([...availableSets, w.setName || 'SET A'])].map((setOpt) => (
+                <option key={setOpt} value={setOpt}>
+                  {setOpt}
+                </option>
+              ))}
+            </select>
             <input
               type="datetime-local"
               value={toIstInput(w.startTime)}

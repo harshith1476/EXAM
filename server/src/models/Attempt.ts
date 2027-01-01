@@ -20,6 +20,7 @@ export interface IAttempt extends Document {
   regNo: string;
   studentName: string;
   section: string;
+  setName: string;
   items: IAttemptItem[];
   currentIndex: number;
   status: AttemptStatus;
@@ -56,6 +57,7 @@ const attemptSchema = new Schema<IAttempt>(
     regNo: { type: String, required: true, uppercase: true, trim: true },
     studentName: { type: String, required: true, trim: true },
     section: { type: String, required: true, uppercase: true, trim: true },
+    setName: { type: String, default: 'SET A', uppercase: true, trim: true },
     items: { type: [attemptItemSchema], required: true },
     currentIndex: { type: Number, required: true, default: 0, min: 0 },
     status: { type: String, enum: ['in_progress', 'submitted'], default: 'in_progress' },
@@ -71,7 +73,7 @@ const attemptSchema = new Schema<IAttempt>(
   { timestamps: true }
 );
 
-attemptSchema.index({ examId: 1, studentId: 1 }, { unique: true });
+attemptSchema.index({ examId: 1, studentId: 1, setName: 1 }, { unique: true });
 attemptSchema.index({ examId: 1, section: 1 });
 attemptSchema.index({ status: 1 });
 

@@ -38,8 +38,9 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
   }
 
   const window = exam.sectionWindows.find((w) => w.section === student.section) || null;
-  const attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id })
-    .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount')
+  const targetSet = window?.setName || 'SET A';
+  const attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet })
+    .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
     .lean();
 
   res.json({
@@ -76,7 +77,15 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  let attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id });
+  const window = exam.sectionWindows.find((w) => w.section === student.section);
+  const now = new Date();
+  if (!window || !window.isAvailable || now < window.startTime || now > window.endTime) {
+    res.status(403).json({ error: 'Exam is not currently open for your section' });
+    return;
+  }
+
+  const targetSet = window.setName || 'SET A';
+  let attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet });
   if (attempt) {
     if (attempt.status === 'submitted') {
       res.status(409).json({ error: 'You have already submitted this assessment' });
@@ -91,14 +100,6 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const window = exam.sectionWindows.find((w) => w.section === student.section);
-  const now = new Date();
-  if (!window || !window.isAvailable || now < window.startTime || now > window.endTime) {
-    res.status(403).json({ error: 'Exam is not currently open for your section' });
-    return;
-  }
-
-  const targetSet = window.setName || 'SET A';
   const allQuestions = await Question.find({ setName: targetSet }).lean();
   if (allQuestions.length < exam.questionCount) {
     res.status(400).json({ error: `Not enough questions in ${targetSet}` });
@@ -126,6 +127,7 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
       regNo: student.regNo,
       studentName: student.name,
       section: student.section,
+      setName: targetSet,
       items,
       currentIndex: 0,
       status: 'in_progress',
@@ -134,7 +136,7 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
   } catch (err: unknown) {
     const mongoErr = err as { code?: number };
     if (mongoErr.code === 11000) {
-      attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id });
+      attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet });
       if (!attempt) {
         res.status(500).json({ error: 'Failed to initialize attempt' });
         return;
