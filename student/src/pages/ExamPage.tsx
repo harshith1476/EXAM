@@ -17,10 +17,11 @@ interface QuestionPayload {
 
 interface ExamPageProps {
   regNo: string;
+  examId?: string | null;
   onFinished: (score: number) => void;
 }
 
-export function ExamPage({ regNo, onFinished }: ExamPageProps) {
+export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
   const [question, setQuestion] = useState<QuestionPayload | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
@@ -44,10 +45,13 @@ export function ExamPage({ regNo, onFinished }: ExamPageProps) {
   }
 
   useEffect(() => {
-    apiFetch<QuestionPayload>('/api/student/exam/start', { method: 'POST' })
+    apiFetch<QuestionPayload>('/api/student/exam/start', {
+      method: 'POST',
+      body: JSON.stringify(examId ? { examId } : {}),
+    })
       .then(applyPayload)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load exam'));
-  }, []);
+  }, [examId]);
 
   // Update watermark clock
   useEffect(() => {

@@ -20,10 +20,12 @@ router.use(requireStudent);
 function checkSafeExamBrowser(req: AuthenticatedRequest, requireSeb: boolean): boolean {
   if (!requireSeb) return true;
   const ua = (req.headers['user-agent'] || '').toLowerCase();
-  const sebHeader = req.headers['x-safeexambrowser-configkeyhash'] || req.headers['x-safeexambrowser-requesthash'];
+  const sebHeader =
+    req.headers['x-safeexambrowser-configkeyhash'] || req.headers['x-safeexambrowser-requesthash'];
   return ua.includes('seb') || Boolean(sebHeader);
 }
 
+// Return ALL published exams for the student's section along with attempt state
 router.get('/status', async (req: AuthenticatedRequest, res) => {
   const student = await Student.findById(req.user!.sub).lean();
   if (!student) {
@@ -31,27 +33,44 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const exam = await Exam.findOne().lean();
-  if (!exam) {
-    res.json({ exam: null, attempt: null });
-    return;
-  }
-
-  const window = exam.sectionWindows.find((w) => w.section === student.section) || null;
-  const targetSet = window?.setName || 'SET A';
-  const [attempt, allAttempts] = await Promise.all([
-    Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet })
-      .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
-      .lean(),
-    Attempt.find({ examId: exam._id, studentId: student._id })
+  const now = new Date();
+  const [exams, attempts] = await Promise.all([
+    Exam.find().sort({ createdAt: -1 }).lean(),
+    Attempt.find({ studentId: student._id })
       .sort({ createdAt: -1 })
-      .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
+      .select(
+        'examId status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName'
+      )
       .lean(),
   ]);
 
-  res.json({
-    serverTime: new Date().toISOString(),
-    exam: {
+  const attemptByExam = new Map<string, (typeof attempts)[number]>();
+  for (const a of attempts) {
+    const key = String(a.examId);
+    if (!attemptByExam.has(key)) {
+      attemptByExam.set(key, a);
+    }
+  }
+
+  const examList = exams.map((exam) => {
+    const window = exam.sectionWindows.find((w) => w.section === student.section) || null;
+    const attempt = attemptByExam.get(String(exam._id)) || null;
+
+    let availabilityState: 'open' | 'upcoming' | 'expired' | 'unavailable' | 'unscheduled' =
+      'unscheduled';
+    if (window) {
+      if (!window.isAvailable) {
+        availabilityState = 'unavailable';
+      } else if (now < new Date(window.startTime)) {
+        availabilityState = 'upcoming';
+      } else if (now > new Date(window.endTime)) {
+        availabilityState = 'expired';
+      } else {
+        availabilityState = 'open';
+      }
+    }
+
+    return {
       id: exam._id,
       title: exam.title,
       questionCount: exam.questionCount,
@@ -59,10 +78,21 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       timePerQuestionSec: exam.timePerQuestionSec,
       violationLimit: exam.violationLimit,
       requireSafeExamBrowser: exam.requireSafeExamBrowser,
+      createdAt: exam.createdAt,
       window,
-    },
-    attempt,
-    attempts: allAttempts,
+      availabilityState,
+      attempt,
+    };
+  });
+
+  const activeAttempt = attempts.find((a) => a.status === 'in_progress') || null;
+
+  res.json({
+    serverTime: now.toISOString(),
+    exams: examList,
+    exam: examList[0] || null,
+    attempt: activeAttempt || examList[0]?.attempt || null,
+    attempts,
   });
 });
 
@@ -73,9 +103,17 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const exam = await Exam.findOne();
+  const requestedExamId =
+    typeof req.body?.examId === 'string' && req.body.examId.trim()
+      ? req.body.examId.trim()
+      : null;
+
+  const exam = requestedExamId
+    ? await Exam.findById(requestedExamId)
+    : await Exam.findOne().sort({ createdAt: -1 });
+
   if (!exam) {
-    res.status(404).json({ error: 'Exam not configured' });
+    res.status(404).json({ error: 'Exam not found' });
     return;
   }
 
@@ -92,7 +130,12 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
   }
 
   const targetSet = window.setName || 'SET A';
-  let attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet });
+  let attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: student._id,
+    setName: targetSet,
+  });
+
   if (attempt) {
     if (attempt.status === 'submitted') {
       res.status(409).json({ error: 'You have already submitted this assessment' });
@@ -103,13 +146,15 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
       res.json({ status: 'submitted', score: synced.score });
       return;
     }
-    res.json(formatCurrentQuestionPayload(synced, exam));
+    res.json({ ...formatCurrentQuestionPayload(synced, exam), examId: exam._id });
     return;
   }
 
   const allQuestions = await Question.find({ setName: targetSet }).lean();
   if (allQuestions.length < exam.questionCount) {
-    res.status(400).json({ error: `Not enough questions in ${targetSet}` });
+    res.status(400).json({
+      error: `Not enough questions in ${targetSet} (${allQuestions.length} found, ${exam.questionCount} required)`,
+    });
     return;
   }
 
@@ -143,7 +188,11 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
   } catch (err: unknown) {
     const mongoErr = err as { code?: number };
     if (mongoErr.code === 11000) {
-      attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet });
+      attempt = await Attempt.findOne({
+        examId: exam._id,
+        studentId: student._id,
+        setName: targetSet,
+      });
       if (!attempt) {
         res.status(500).json({ error: 'Failed to initialize attempt' });
         return;
@@ -157,7 +206,7 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
         res.json({ status: 'submitted', score: synced.score });
         return;
       }
-      res.json(formatCurrentQuestionPayload(synced, exam));
+      res.json({ ...formatCurrentQuestionPayload(synced, exam), examId: exam._id });
       return;
     }
     throw err;
@@ -168,26 +217,26 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     await exam.save();
   }
 
-  res.status(201).json(formatCurrentQuestionPayload(attempt, exam));
+  res.status(201).json({ ...formatCurrentQuestionPayload(attempt, exam), examId: exam._id });
 });
 
 router.get('/current', async (req: AuthenticatedRequest, res) => {
-  const exam = await Exam.findOne();
-  if (!exam) {
-    res.status(404).json({ error: 'Exam not found' });
-    return;
-  }
-
   let attempt = await Attempt.findOne({
-    examId: exam._id,
     studentId: req.user!.sub,
     status: 'in_progress',
-  });
+  }).sort({ createdAt: -1 });
+
   if (!attempt) {
-    attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub }).sort({ createdAt: -1 });
+    attempt = await Attempt.findOne({ studentId: req.user!.sub }).sort({ createdAt: -1 });
   }
   if (!attempt) {
     res.status(404).json({ error: 'No active attempt' });
+    return;
+  }
+
+  const exam = await Exam.findById(attempt.examId);
+  if (!exam) {
+    res.status(404).json({ error: 'Exam not found' });
     return;
   }
 
@@ -197,7 +246,7 @@ router.get('/current', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  res.json(formatCurrentQuestionPayload(synced, exam));
+  res.json({ ...formatCurrentQuestionPayload(synced, exam), examId: exam._id });
 });
 
 const answerSchema = z.object({
@@ -212,17 +261,11 @@ router.post('/answer', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const exam = await Exam.findOne();
-  if (!exam) {
-    res.status(404).json({ error: 'Exam not found' });
-    return;
-  }
-
   const attempt = await Attempt.findOne({
-    examId: exam._id,
     studentId: req.user!.sub,
     status: 'in_progress',
-  });
+  }).sort({ createdAt: -1 });
+
   if (!attempt) {
     res.status(409).json({ error: 'Attempt is not active' });
     return;
@@ -279,19 +322,19 @@ router.post('/next', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const exam = await Exam.findOne();
-  if (!exam) {
-    res.status(404).json({ error: 'Exam not found' });
+  const attempt = await Attempt.findOne({
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  }).sort({ createdAt: -1 });
+
+  if (!attempt) {
+    res.status(409).json({ error: 'Attempt is not active' });
     return;
   }
 
-  const attempt = await Attempt.findOne({
-    examId: exam._id,
-    studentId: req.user!.sub,
-    status: 'in_progress',
-  });
-  if (!attempt) {
-    res.status(409).json({ error: 'Attempt is not active' });
+  const exam = await Exam.findById(attempt.examId);
+  if (!exam) {
+    res.status(404).json({ error: 'Exam not found' });
     return;
   }
 
@@ -330,23 +373,23 @@ router.post('/next', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  res.json(formatCurrentQuestionPayload(updated, exam));
+  res.json({ ...formatCurrentQuestionPayload(updated, exam), examId: exam._id });
 });
 
 router.post('/submit', async (req: AuthenticatedRequest, res) => {
-  const exam = await Exam.findOne();
-  if (!exam) {
-    res.status(404).json({ error: 'Exam not found' });
+  const attempt = await Attempt.findOne({
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  }).sort({ createdAt: -1 });
+
+  if (!attempt) {
+    res.status(404).json({ error: 'Active attempt not found' });
     return;
   }
 
-  const attempt = await Attempt.findOne({
-    examId: exam._id,
-    studentId: req.user!.sub,
-    status: 'in_progress',
-  });
-  if (!attempt) {
-    res.status(404).json({ error: 'Active attempt not found' });
+  const exam = await Exam.findById(attempt.examId);
+  if (!exam) {
+    res.status(404).json({ error: 'Exam not found' });
     return;
   }
 
@@ -370,20 +413,20 @@ router.post('/violation', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const exam = await Exam.findOne();
-  if (!exam) {
-    res.status(404).json({ error: 'Exam not found' });
-    return;
-  }
-
   const attempt = await Attempt.findOneAndUpdate(
-    { examId: exam._id, studentId: req.user!.sub, status: 'in_progress' },
+    { studentId: req.user!.sub, status: 'in_progress' },
     { $inc: { violationCount: 1 } },
-    { new: true }
+    { new: true, sort: { createdAt: -1 } }
   );
 
   if (!attempt) {
     res.status(409).json({ error: 'No active attempt' });
+    return;
+  }
+
+  const exam = await Exam.findById(attempt.examId);
+  if (!exam) {
+    res.status(404).json({ error: 'Exam not found' });
     return;
   }
 

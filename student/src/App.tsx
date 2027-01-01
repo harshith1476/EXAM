@@ -188,54 +188,60 @@ function RegisterPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
   );
 }
 
-interface ExamStatusResponse {
-  exam: {
-    id: string;
-    title: string;
-    questionCount: number;
-    marksPerQuestion: number;
-    timePerQuestionSec: number;
-    violationLimit: number;
-    window: {
-      setName?: string;
-      startTime: string;
-      endTime: string;
-      isAvailable: boolean;
-    } | null;
-  } | null;
-  attempt: {
+interface StudentExamItem {
+  id: string;
+  title: string;
+  questionCount: number;
+  marksPerQuestion: number;
+  timePerQuestionSec: number;
+  violationLimit: number;
+  requireSafeExamBrowser?: boolean;
+  window: {
     setName?: string;
-    status: 'in_progress' | 'submitted';
-    score: number;
+    startTime: string;
+    endTime: string;
+    isAvailable: boolean;
   } | null;
-  attempts?: Array<{
-    _id: string;
+  availabilityState?: 'open' | 'upcoming' | 'expired' | 'unavailable' | 'unscheduled';
+  attempt: {
+    _id?: string;
     setName?: string;
     status: 'in_progress' | 'submitted';
     score: number;
     submittedAt?: string;
-  }>;
+  } | null;
+}
+
+interface ExamStatusResponse {
+  exams: StudentExamItem[];
+  exam: StudentExamItem | null;
 }
 
 function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void }) {
   const [status, setStatus] = useState<ExamStatusResponse | null>(null);
+  const [selectedExam, setSelectedExam] = useState<StudentExamItem | null>(null);
   const [mode, setMode] = useState<'dashboard' | 'rules' | 'exam' | 'result'>('dashboard');
   const [consent, setConsent] = useState(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [redirectSec, setRedirectSec] = useState<number | null>(null);
 
-  useEffect(() => {
+  function loadStatus(autoResume = false) {
     apiFetch<ExamStatusResponse>('/api/student/exam/status')
       .then((res) => {
         setStatus(res);
-        if (res.attempt?.status === 'submitted') {
-          setFinalScore(res.attempt.score);
-          setMode('dashboard');
-        } else if (res.attempt?.status === 'in_progress') {
-          setMode('exam');
+        if (autoResume) {
+          const active = (res.exams || []).find((e) => e.attempt?.status === 'in_progress');
+          if (active) {
+            setSelectedExam(active);
+            setMode('exam');
+          }
         }
       })
       .catch(() => {});
+  }
+
+  useEffect(() => {
+    loadStatus(true);
   }, []);
 
   useEffect(() => {
@@ -287,13 +293,12 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
         {mode === 'exam' && (
           <ExamPage
             regNo={user.regNo}
+            examId={selectedExam?.id}
             onFinished={(score) => {
               setFinalScore(score);
-              setStatus((prev) =>
-                prev ? { ...prev, attempt: { status: 'submitted', score } } : prev
-              );
               setRedirectSec(5);
               setMode('result');
+              loadStatus(false);
             }}
           />
         )}
@@ -306,7 +311,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
               </div>
               <h2 className="text-2xl font-bold tracking-tight">Assessment Submitted</h2>
               <p className="text-xs text-blue-100 mt-1">
-                {status?.exam?.title || 'Timed MCQ Assessment'} • Recorded Successfully
+                {selectedExam?.title || 'Timed MCQ Assessment'} • Recorded Successfully
               </p>
             </div>
             <div className="p-8 text-center space-y-4">
@@ -321,10 +326,10 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                 </p>
                 <p className="text-5xl font-extrabold text-[#113285] mt-2">
                   {finalScore ?? 0}
-                  {status?.exam && (
+                  {selectedExam && (
                     <span className="text-2xl font-medium text-slate-400">
                       {' '}
-                      / {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                      / {(selectedExam.questionCount * selectedExam.marksPerQuestion).toFixed(2)}
                     </span>
                   )}
                 </p>
@@ -338,6 +343,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                 onClick={() => {
                   setRedirectSec(null);
                   setMode('dashboard');
+                  loadStatus(false);
                 }}
                 className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
               >
@@ -347,17 +353,17 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
           </div>
         )}
 
-        {mode === 'rules' && status?.exam && (
+        {mode === 'rules' && selectedExam && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="bg-[#113285] px-6 sm:px-8 py-5 text-white flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200">
                   Pre-Examination Instructions
                 </p>
-                <h2 className="text-xl font-bold mt-0.5">{status.exam.title} — Rules &amp; Consent</h2>
+                <h2 className="text-xl font-bold mt-0.5">{selectedExam.title} — Rules &amp; Consent</h2>
               </div>
               <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-semibold">
-                Section {user.section}
+                {selectedExam.window?.setName || 'SET A'} • Section {user.section}
               </span>
             </div>
 
@@ -365,21 +371,21 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">Questions</div>
-                  <div className="text-lg font-bold text-[#113285] mt-0.5">{status.exam.questionCount}</div>
+                  <div className="text-lg font-bold text-[#113285] mt-0.5">{selectedExam.questionCount}</div>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">Per Question</div>
-                  <div className="text-lg font-bold text-[#113285] mt-0.5">{status.exam.timePerQuestionSec}s</div>
+                  <div className="text-lg font-bold text-[#113285] mt-0.5">{selectedExam.timePerQuestionSec}s</div>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
                   <div className="text-[11px] font-semibold uppercase text-slate-500">Total Marks</div>
                   <div className="text-lg font-bold text-[#113285] mt-0.5">
-                    {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                    {(selectedExam.questionCount * selectedExam.marksPerQuestion).toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-center">
                   <div className="text-[11px] font-semibold uppercase text-red-600">Violation Limit</div>
-                  <div className="text-lg font-bold text-red-700 mt-0.5">{status.exam.violationLimit}</div>
+                  <div className="text-lg font-bold text-red-700 mt-0.5">{selectedExam.violationLimit}</div>
                 </div>
               </div>
 
@@ -388,7 +394,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                   {
                     num: '01',
                     title: 'Timed Sequential Questions',
-                    desc: `The assessment contains ${status.exam.questionCount} MCQs with ${status.exam.timePerQuestionSec} seconds per question. Questions auto-advance when time expires.`,
+                    desc: `The assessment contains ${selectedExam.questionCount} MCQs with ${selectedExam.timePerQuestionSec} seconds per question. Questions auto-advance when time expires.`,
                   },
                   {
                     num: '02',
@@ -398,12 +404,12 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                   {
                     num: '03',
                     title: 'Strict Proctoring & Anti-Malpractice',
-                    desc: `Do not switch tabs, exit fullscreen, minimize the window, or use copy/paste/shortcuts. Reaching ${status.exam.violationLimit} violation(s) will automatically submit your exam.`,
+                    desc: `Do not switch tabs, exit fullscreen, minimize the window, or use copy/paste/shortcuts. Reaching ${selectedExam.violationLimit} violation(s) will automatically submit your exam.`,
                   },
                   {
                     num: '04',
                     title: 'Single Attempt & Score-Only Result',
-                    desc: 'Each student is allowed only one attempt. Your final score will be displayed immediately after submission.',
+                    desc: 'Each student is allowed only one attempt per exam. Your final score will be displayed immediately after submission.',
                   },
                 ].map((rule) => (
                   <div
@@ -436,7 +442,10 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setMode('dashboard')}
+                  onClick={() => {
+                    setConsent(false);
+                    setMode('dashboard');
+                  }}
                   className="px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer"
                 >
                   ← Back to Dashboard
@@ -454,8 +463,9 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
         )}
 
         {mode === 'dashboard' && (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="bg-[#113285] px-6 sm:px-8 py-6 text-white flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-6">
+            {/* Candidate Welcome Banner */}
+            <div className="bg-[#113285] rounded-2xl px-6 sm:px-8 py-6 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200">
                   Candidate Examination Portal
@@ -467,150 +477,123 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                   Section: <span className="font-semibold text-white">{user.section}</span>
                 </p>
               </div>
-              {status?.exam?.window?.isAvailable && (
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Exam Open
-                </span>
-              )}
+              <div className="px-4 py-2 rounded-xl bg-white/15 border border-white/25 text-center">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                  Published Exams
+                </div>
+                <div className="text-2xl font-extrabold">{status?.exams?.length ?? 0}</div>
+              </div>
             </div>
 
-            <div className="p-6 sm:p-8 space-y-6">
-              {!status?.exam ? (
-                <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600 text-center">
-                  No examination has been configured by the administrator yet.
-                </div>
-              ) : !status.exam.window ? (
-                <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800 text-center">
-                  No examination window is currently scheduled for section <strong>{user.section}</strong>.
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        Scheduled Assessment
-                      </p>
-                      <div className="flex items-center gap-2.5 mt-0.5">
-                        <h3 className="text-xl font-bold text-slate-900">{status.exam.title}</h3>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#113285] text-white text-xs font-bold uppercase tracking-wider">
-                          {status.exam.window.setName || 'SET A'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-xs bg-blue-50 border border-blue-200 text-[#113285] rounded-lg px-3.5 py-2 font-medium">
-                      <div className="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">
-                        Exam Window (IST)
-                      </div>
-                      <div className="mt-0.5">
-                        {fmtIst(status.exam.window.startTime)} — {fmtIst(status.exam.window.endTime)}
-                      </div>
-                    </div>
-                  </div>
+            {/* All Published Exam Cards */}
+            {!status?.exams || status.exams.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                No examinations have been published yet.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {status.exams.map((ex) => {
+                  const state = ex.availabilityState || 'unscheduled';
+                  const isSubmitted = ex.attempt?.status === 'submitted';
+                  const isInProgress = ex.attempt?.status === 'in_progress';
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                      <div className="text-[11px] font-semibold uppercase text-slate-500">Questions</div>
-                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.questionCount}</div>
-                      <div className="text-[11px] text-slate-500">Multiple Choice</div>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                      <div className="text-[11px] font-semibold uppercase text-slate-500">Time / Question</div>
-                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.timePerQuestionSec}s</div>
-                      <div className="text-[11px] text-slate-500">Auto-advance</div>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                      <div className="text-[11px] font-semibold uppercase text-slate-500">Marks / Question</div>
-                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.marksPerQuestion}</div>
-                      <div className="text-[11px] text-slate-500">No negative marks</div>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                      <div className="text-[11px] font-semibold uppercase text-slate-500">Total Marks</div>
-                      <div className="text-2xl font-extrabold text-[#113285] mt-1">
-                        {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
-                      </div>
-                      <div className="text-[11px] text-slate-500">Single attempt</div>
-                    </div>
-                  </div>
+                  const badge = isSubmitted
+                    ? { label: '✓ Completed', cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' }
+                    : isInProgress
+                    ? { label: 'In Progress', cls: 'bg-amber-50 border-amber-200 text-amber-700' }
+                    : state === 'open'
+                    ? { label: '● Available', cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' }
+                    : state === 'upcoming'
+                    ? { label: 'Upcoming', cls: 'bg-blue-50 border-blue-200 text-blue-700' }
+                    : state === 'expired'
+                    ? { label: 'Expired', cls: 'bg-slate-100 border-slate-200 text-slate-600' }
+                    : { label: 'Unavailable', cls: 'bg-amber-50 border-amber-200 text-amber-800' };
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-                    {status.attempt?.status === 'submitted' ? (
-                      <>
-                        <div className="flex items-center gap-3">
-                          <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                            ✓ Assessment Completed
-                          </span>
-                          <span className="text-sm font-bold text-[#113285]">
-                            Score: {finalScore ?? status.attempt.score} /{' '}
-                            {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
-                          </span>
+                  return (
+                    <div
+                      key={ex.id}
+                      className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-lg font-bold text-slate-900">{ex.title}</h3>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#113285] text-white text-xs font-bold uppercase tracking-wider">
+                              {ex.window?.setName || 'SET A'}
+                            </span>
+                            <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold ${badge.cls}`}>
+                              {badge.label}
+                            </span>
+                          </div>
+                          {ex.window ? (
+                            <p className="text-xs text-slate-500 mt-1">
+                              Window (IST): {fmtIst(ex.window.startTime)} — {fmtIst(ex.window.endTime)}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-amber-700 mt-1">
+                              Not scheduled for section {user.section}
+                            </p>
+                          )}
                         </div>
-                        <span className="text-xs text-slate-500">
-                          Your attempt has been submitted and recorded.
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-xs text-slate-500">
-                          Ensure a stable internet connection before proceeding to the instructions.
-                        </p>
-                        {status.exam.window.isAvailable ? (
-                          <button
-                            onClick={() => setMode('rules')}
-                            className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
-                          >
-                            Proceed to Rules →
-                          </button>
-                        ) : (
-                          <span className="px-4 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                            Exam is currently unavailable for your section
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
 
-        {mode === 'dashboard' && status?.attempts && status.attempts.length > 0 && (
-          <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-800">Your Exam Sets &amp; Results</h3>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {status.attempts.map((a) => (
-                <div key={a._id} className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <div className="flex items-center gap-2.5">
-                    <span className="px-2.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#113285] text-xs font-bold uppercase">
-                      {a.setName || 'SET A'}
-                    </span>
-                    <span className="text-slate-600 text-xs">
-                      {a.submittedAt ? `Submitted: ${fmtIst(a.submittedAt)}` : 'In Progress'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {a.status === 'submitted' ? (
-                      <>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                          ✓ Completed
-                        </span>
-                        <span className="font-bold text-[#113285]">
-                          {a.score}
-                          {status.exam && ` / ${(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}`}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
-                        In Progress
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                        {isSubmitted ? (
+                          <div className="text-right">
+                            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                              Score
+                            </div>
+                            <div className="text-xl font-extrabold text-[#113285]">
+                              {ex.attempt?.score} / {(ex.questionCount * ex.marksPerQuestion).toFixed(2)}
+                            </div>
+                          </div>
+                        ) : isInProgress ? (
+                          <button
+                            onClick={() => {
+                              setSelectedExam(ex);
+                              setMode('exam');
+                            }}
+                            className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-semibold cursor-pointer"
+                          >
+                            Resume Exam →
+                          </button>
+                        ) : state === 'open' ? (
+                          <button
+                            onClick={() => {
+                              setSelectedExam(ex);
+                              setConsent(false);
+                              setMode('rules');
+                            }}
+                            className="px-5 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold cursor-pointer"
+                          >
+                            Start Exam →
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <span className="text-slate-500">Questions</span>
+                          <div className="font-bold text-slate-900 text-sm">{ex.questionCount}</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <span className="text-slate-500">Time / Q</span>
+                          <div className="font-bold text-slate-900 text-sm">{ex.timePerQuestionSec}s</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <span className="text-slate-500">Marks / Q</span>
+                          <div className="font-bold text-slate-900 text-sm">{ex.marksPerQuestion}</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                          <span className="text-slate-500">Total Marks</span>
+                          <div className="font-bold text-[#113285] text-sm">
+                            {(ex.questionCount * ex.marksPerQuestion).toFixed(2)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
