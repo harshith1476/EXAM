@@ -197,15 +197,24 @@ interface ExamStatusResponse {
     timePerQuestionSec: number;
     violationLimit: number;
     window: {
+      setName?: string;
       startTime: string;
       endTime: string;
       isAvailable: boolean;
     } | null;
   } | null;
   attempt: {
+    setName?: string;
     status: 'in_progress' | 'submitted';
     score: number;
   } | null;
+  attempts?: Array<{
+    _id: string;
+    setName?: string;
+    status: 'in_progress' | 'submitted';
+    score: number;
+    submittedAt?: string;
+  }>;
 }
 
 function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void }) {
@@ -482,7 +491,12 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         Scheduled Assessment
                       </p>
-                      <h3 className="text-xl font-bold text-slate-900 mt-0.5">{status.exam.title}</h3>
+                      <div className="flex items-center gap-2.5 mt-0.5">
+                        <h3 className="text-xl font-bold text-slate-900">{status.exam.title}</h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#113285] text-white text-xs font-bold uppercase tracking-wider">
+                          {status.exam.window.setName || 'SET A'}
+                        </span>
+                      </div>
                     </div>
                     <div className="text-xs bg-blue-50 border border-blue-200 text-[#113285] rounded-lg px-3.5 py-2 font-medium">
                       <div className="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">
@@ -557,6 +571,45 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                   </div>
                 </>
               )}
+            </div>
+          </div>
+        )}
+
+        {mode === 'dashboard' && status?.attempts && status.attempts.length > 0 && (
+          <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-800">Your Exam Sets &amp; Results</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {status.attempts.map((a) => (
+                <div key={a._id} className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <div className="flex items-center gap-2.5">
+                    <span className="px-2.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#113285] text-xs font-bold uppercase">
+                      {a.setName || 'SET A'}
+                    </span>
+                    <span className="text-slate-600 text-xs">
+                      {a.submittedAt ? `Submitted: ${fmtIst(a.submittedAt)}` : 'In Progress'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {a.status === 'submitted' ? (
+                      <>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                          ✓ Completed
+                        </span>
+                        <span className="font-bold text-[#113285]">
+                          {a.score}
+                          {status.exam && ` / ${(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}`}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
+                        In Progress
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

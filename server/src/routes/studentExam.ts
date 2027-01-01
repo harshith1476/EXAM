@@ -39,9 +39,15 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
 
   const window = exam.sectionWindows.find((w) => w.section === student.section) || null;
   const targetSet = window?.setName || 'SET A';
-  const attempt = await Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet })
-    .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
-    .lean();
+  const [attempt, allAttempts] = await Promise.all([
+    Attempt.findOne({ examId: exam._id, studentId: student._id, setName: targetSet })
+      .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
+      .lean(),
+    Attempt.find({ examId: exam._id, studentId: student._id })
+      .sort({ createdAt: -1 })
+      .select('status score correctCount wrongCount unansweredCount submitType startedAt submittedAt violationCount setName')
+      .lean(),
+  ]);
 
   res.json({
     serverTime: new Date().toISOString(),
@@ -56,6 +62,7 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       window,
     },
     attempt,
+    attempts: allAttempts,
   });
 });
 
