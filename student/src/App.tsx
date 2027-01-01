@@ -262,7 +262,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
           </div>
         }
       />
-      <main className="flex-1 max-w-3xl w-full mx-auto p-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
         {mode === 'exam' && (
           <ExamPage
             regNo={user.regNo}
@@ -274,72 +274,244 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
         )}
 
         {mode === 'result' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-3">
-            <h2 className="text-xl font-bold text-slate-900">Assessment Submitted</h2>
-            <p className="text-sm text-slate-600">Your recorded score is:</p>
-            <p className="text-4xl font-extrabold text-[#113285]">
-              {finalScore ?? 0}
-              {status?.exam && (
-                <span className="text-lg font-medium text-slate-400">
-                  {' '}
-                  / {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
-                </span>
-              )}
-            </p>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-[#113285] px-8 py-6 text-center text-white">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white/15 mb-3">
+                <span className="text-2xl">✓</span>
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight">Assessment Submitted</h2>
+              <p className="text-xs text-blue-100 mt-1">
+                {status?.exam?.title || 'Timed MCQ Assessment'} • Recorded Successfully
+              </p>
+            </div>
+            <div className="p-8 text-center space-y-4">
+              <div className="inline-flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2">
+                <span><strong className="text-slate-800">Name:</strong> {user.name}</span>
+                <span><strong className="text-slate-800">Reg. No:</strong> {user.regNo}</span>
+                <span><strong className="text-slate-800">Section:</strong> {user.section}</span>
+              </div>
+              <div className="py-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  Final Score
+                </p>
+                <p className="text-5xl font-extrabold text-[#113285] mt-2">
+                  {finalScore ?? 0}
+                  {status?.exam && (
+                    <span className="text-2xl font-medium text-slate-400">
+                      {' '}
+                      / {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <p className="text-xs text-slate-500">
+                Your response has been saved. You may now safely log out.
+              </p>
+            </div>
           </div>
         )}
 
         {mode === 'rules' && status?.exam && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">Rules &amp; Consent</h2>
-            <ul className="list-disc pl-5 text-sm text-slate-700 space-y-1.5">
-              <li>{status.exam.questionCount} MCQs, {status.exam.timePerQuestionSec}s per question.</li>
-              <li>You cannot go back to previous questions or pause the timer.</li>
-              <li>Do not switch tabs, exit fullscreen, or copy/paste. {status.exam.violationLimit} violations will auto-submit.</li>
-            </ul>
-            <label className="flex items-center gap-2 text-sm text-slate-800 pt-2">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              I agree to the assessment rules and consent to proctoring logs.
-            </label>
-            <button
-              disabled={!consent}
-              onClick={handleStartFullscreen}
-              className="px-5 py-2.5 bg-[#113285] text-white rounded-lg text-sm font-medium disabled:opacity-50"
-            >
-              Start Exam in Fullscreen
-            </button>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-[#113285] px-6 sm:px-8 py-5 text-white flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200">
+                  Pre-Examination Instructions
+                </p>
+                <h2 className="text-xl font-bold mt-0.5">{status.exam.title} — Rules &amp; Consent</h2>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-semibold">
+                Section {user.section}
+              </span>
+            </div>
+
+            <div className="p-6 sm:p-8 space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Questions</div>
+                  <div className="text-lg font-bold text-[#113285] mt-0.5">{status.exam.questionCount}</div>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Per Question</div>
+                  <div className="text-lg font-bold text-[#113285] mt-0.5">{status.exam.timePerQuestionSec}s</div>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-center">
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Total Marks</div>
+                  <div className="text-lg font-bold text-[#113285] mt-0.5">
+                    {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-center">
+                  <div className="text-[11px] font-semibold uppercase text-red-600">Violation Limit</div>
+                  <div className="text-lg font-bold text-red-700 mt-0.5">{status.exam.violationLimit}</div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {[
+                  {
+                    num: '01',
+                    title: 'Timed Sequential Questions',
+                    desc: `The assessment contains ${status.exam.questionCount} MCQs with ${status.exam.timePerQuestionSec} seconds per question. Questions auto-advance when time expires.`,
+                  },
+                  {
+                    num: '02',
+                    title: 'No Back Navigation or Pause',
+                    desc: 'You cannot return to previous questions or pause the server-authoritative timer. Refreshing or closing the tab will not stop the countdown.',
+                  },
+                  {
+                    num: '03',
+                    title: 'Strict Proctoring & Anti-Malpractice',
+                    desc: `Do not switch tabs, exit fullscreen, minimize the window, or use copy/paste/shortcuts. Reaching ${status.exam.violationLimit} violation(s) will automatically submit your exam.`,
+                  },
+                  {
+                    num: '04',
+                    title: 'Single Attempt & Score-Only Result',
+                    desc: 'Each student is allowed only one attempt. Your final score will be displayed immediately after submission.',
+                  },
+                ].map((rule) => (
+                  <div
+                    key={rule.num}
+                    className="flex gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/70"
+                  >
+                    <span className="shrink-0 w-9 h-9 rounded-lg bg-[#113285] text-white text-xs font-bold flex items-center justify-center">
+                      {rule.num}
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">{rule.title}</h3>
+                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{rule.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <label className="flex items-start gap-3 p-4 rounded-xl border-2 border-blue-100 bg-blue-50/60 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#113285]"
+                />
+                <span className="text-sm text-slate-800 leading-snug">
+                  I have read and understood all instructions above. I agree to abide by the examination rules and consent to automated proctoring and violation logging.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setMode('dashboard')}
+                  className="px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer"
+                >
+                  ← Back to Dashboard
+                </button>
+                <button
+                  disabled={!consent}
+                  onClick={handleStartFullscreen}
+                  className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  Start Exam in Fullscreen →
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
         {mode === 'dashboard' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <h2 className="text-lg font-semibold">Welcome, {user.name}</h2>
-            {!status?.exam ? (
-              <p className="text-sm text-slate-600">No exam configured yet.</p>
-            ) : !status.exam.window ? (
-              <p className="text-sm text-slate-600">No exam window scheduled for section {user.section}.</p>
-            ) : (
-              <div className="space-y-3 text-sm text-slate-700">
-                <p className="font-semibold text-base text-slate-900">{status.exam.title}</p>
-                <p>
-                  Window (IST): {fmtIst(status.exam.window.startTime)} — {fmtIst(status.exam.window.endTime)}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-[#113285] px-6 sm:px-8 py-6 text-white flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200">
+                  Candidate Examination Portal
                 </p>
-                <p>
-                  Questions: {status.exam.questionCount} • {status.exam.timePerQuestionSec}s/question •{' '}
-                  {status.exam.marksPerQuestion} marks each
+                <h2 className="text-2xl font-bold mt-1">Welcome, {user.name}</h2>
+                <p className="text-xs text-blue-100 mt-1">
+                  Reg. No: <span className="font-mono font-semibold text-white">{user.regNo}</span>
+                  {' • '}
+                  Section: <span className="font-semibold text-white">{user.section}</span>
                 </p>
-                {status.exam.window.isAvailable ? (
-                  <button
-                    onClick={() => setMode('rules')}
-                    className="px-5 py-2.5 bg-[#113285] text-white rounded-lg text-sm font-medium"
-                  >
-                    Proceed to Rules
-                  </button>
-                ) : (
-                  <p className="text-amber-700 font-medium">Exam is currently unavailable for your section.</p>
-                )}
               </div>
-            )}
+              {status?.exam?.window?.isAvailable && (
+                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Exam Open
+                </span>
+              )}
+            </div>
+
+            <div className="p-6 sm:p-8 space-y-6">
+              {!status?.exam ? (
+                <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600 text-center">
+                  No examination has been configured by the administrator yet.
+                </div>
+              ) : !status.exam.window ? (
+                <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800 text-center">
+                  No examination window is currently scheduled for section <strong>{user.section}</strong>.
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Scheduled Assessment
+                      </p>
+                      <h3 className="text-xl font-bold text-slate-900 mt-0.5">{status.exam.title}</h3>
+                    </div>
+                    <div className="text-xs bg-blue-50 border border-blue-200 text-[#113285] rounded-lg px-3.5 py-2 font-medium">
+                      <div className="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">
+                        Exam Window (IST)
+                      </div>
+                      <div className="mt-0.5">
+                        {fmtIst(status.exam.window.startTime)} — {fmtIst(status.exam.window.endTime)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                      <div className="text-[11px] font-semibold uppercase text-slate-500">Questions</div>
+                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.questionCount}</div>
+                      <div className="text-[11px] text-slate-500">Multiple Choice</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                      <div className="text-[11px] font-semibold uppercase text-slate-500">Time / Question</div>
+                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.timePerQuestionSec}s</div>
+                      <div className="text-[11px] text-slate-500">Auto-advance</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                      <div className="text-[11px] font-semibold uppercase text-slate-500">Marks / Question</div>
+                      <div className="text-2xl font-extrabold text-[#113285] mt-1">{status.exam.marksPerQuestion}</div>
+                      <div className="text-[11px] text-slate-500">No negative marks</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                      <div className="text-[11px] font-semibold uppercase text-slate-500">Total Marks</div>
+                      <div className="text-2xl font-extrabold text-[#113285] mt-1">
+                        {(status.exam.questionCount * status.exam.marksPerQuestion).toFixed(2)}
+                      </div>
+                      <div className="text-[11px] text-slate-500">Single attempt</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
+                    <p className="text-xs text-slate-500">
+                      Ensure a stable internet connection before proceeding to the instructions.
+                    </p>
+                    {status.exam.window.isAvailable ? (
+                      <button
+                        onClick={() => setMode('rules')}
+                        className="px-6 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+                      >
+                        Proceed to Rules →
+                      </button>
+                    ) : (
+                      <span className="px-4 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                        Exam is currently unavailable for your section
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         )}
       </main>
