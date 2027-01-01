@@ -198,17 +198,44 @@ router.post('/upload', upload.single('file'), async (req, res) => {
       return;
     }
 
-    const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[sheetName], {
+    const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], {
+      header: 1,
       defval: '',
     });
 
-    rawRows.forEach((row, idx) => {
-      const n: Record<string, string> = {};
-      for (const [k, v] of Object.entries(row)) {
-        n[k.trim().toLowerCase().replace(/[^a-z0-9]/g, '')] = String(v ?? '').trim();
-      }
+    const norm = (v: unknown) =>
+      String(v ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
 
-      const correctRaw = n.correctindex || n.correct || n.answer || '';
+    // Auto-detect header row (handles title/merged rows above the real header)
+    let headerRowIdx = 0;
+    for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+      const cells = (matrix[i] || []).map(norm);
+      const hasQuestion = cells.includes('question') || cells.includes('text');
+      const hasOption = cells.includes('optiona') || cells.includes('option1') || cells.includes('a');
+      if (hasQuestion && hasOption) {
+        headerRowIdx = i;
+        break;
+      }
+    }
+
+    const headerKeys = (matrix[headerRowIdx] || []).map(norm);
+
+    for (let i = headerRowIdx + 1; i < matrix.length; i++) {
+      const rowArr = matrix[i] || [];
+      if (rowArr.every((c) => String(c ?? '').trim() === '')) continue;
+
+      const n: Record<string, string> = {};
+      headerKeys.forEach((key, colIdx) => {
+        if (key) {
+          n[key] = String(rowArr[colIdx] ?? '').trim();
+        }
+      });
+
+      const correctRaw =
+        n.correctanswer || n.correctoption || n.correctindex || n.correct || n.answer || n.ans || '';
       const correctIndex = parseCorrectIndex(correctRaw);
       const candidate = {
         text: n.text || n.question || '',
@@ -224,11 +251,11 @@ router.post('/upload', upload.single('file'), async (req, res) => {
 
       const parsed = questionSchema.safeParse(candidate);
       if (!parsed.success) {
-        errors.push(`Row ${idx + 2}: invalid question or options`);
+        errors.push(`Row ${i + 1}: invalid question or options`);
       } else {
         validQuestions.push(parsed.data);
       }
-    });
+    }
   }
 
   if (validQuestions.length === 0) {
