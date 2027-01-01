@@ -219,80 +219,123 @@ export function ExamPage({ regNo, onFinished }: ExamPageProps) {
   }
 
   const isLast = question.currentIndex + 1 >= question.totalQuestions;
+  const progressPct = Math.round(((question.currentIndex + 1) / question.totalQuestions) * 100);
 
   return (
-    <div className="relative select-none max-w-3xl mx-auto p-6">
+    <div className="relative select-none max-w-4xl mx-auto">
       {/* Watermark */}
-      <div className="pointer-events-none fixed inset-0 flex items-center justify-center opacity-[0.06] text-3xl font-bold text-slate-900 -rotate-12 z-0">
+      <div className="pointer-events-none fixed inset-0 flex items-center justify-center opacity-[0.05] text-4xl font-extrabold tracking-widest text-slate-900 -rotate-12 z-0">
         {regNo} • {nowStr}
       </div>
 
       {warningMsg && (
-        <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-sm font-medium">
-          {warningMsg}
+        <div className="relative z-10 mb-4 flex items-center gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-medium shadow-xs">
+          <span className="shrink-0 w-6 h-6 rounded-full bg-amber-200 text-amber-900 text-xs font-bold flex items-center justify-center">
+            !
+          </span>
+          <span>{warningMsg}</span>
         </div>
       )}
 
-      <div className="relative z-10 bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-          <span className="text-sm font-semibold text-slate-600">
-            Question {question.currentIndex + 1} of {question.totalQuestions}
-          </span>
-          <span
-            className={`text-2xl font-mono font-bold px-3 py-1 rounded-lg ${
-              secondsLeft <= 5 ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-[#113285]'
-            }`}
-          >
-            {secondsLeft}s
-          </span>
-        </div>
+      <div className="relative z-10 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {/* Top Navy Bar */}
+        <div className="bg-[#113285] px-6 sm:px-8 py-4 text-white flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-200">
+              Live Examination
+            </p>
+            <h2 className="text-lg font-bold tracking-tight">
+              Question {question.currentIndex + 1} of {question.totalQuestions}
+            </h2>
+          </div>
 
-        <p className="text-lg font-medium text-slate-900 leading-relaxed">{question.questionText}</p>
-
-        <div className="space-y-3">
-          {question.options.map((opt, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => handleSelectOption(idx)}
-              className={`w-full text-left px-4 py-3 rounded-lg border text-sm transition-colors ${
-                selected === idx
-                  ? 'border-[#113285] bg-blue-50 text-[#113285] font-semibold'
-                  : 'border-slate-200 hover:bg-slate-50 text-slate-800'
+          <div className="flex items-center gap-3">
+            {question.violationCount > 0 && (
+              <span className="px-3 py-1 rounded-full bg-red-500/20 border border-red-300/40 text-red-100 text-xs font-semibold">
+                Warnings: {question.violationCount}/{question.violationLimit}
+              </span>
+            )}
+            <div
+              className={`min-w-[84px] text-center px-4 py-1.5 rounded-xl font-mono text-2xl font-extrabold border ${
+                secondsLeft <= 5
+                  ? 'bg-red-600 border-red-300 text-white animate-pulse'
+                  : 'bg-white/15 border-white/25 text-white'
               }`}
             >
-              <span className="font-bold mr-2">{String.fromCharCode(65 + idx)}.</span>
-              {opt}
-            </button>
-          ))}
+              {secondsLeft}s
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-          <button
-            type="button"
-            disabled
-            className="px-4 py-2 rounded-lg border border-slate-200 text-slate-400 text-sm cursor-not-allowed"
-          >
-            Previous
-          </button>
+        {/* Progress Bar */}
+        <div className="w-full h-1.5 bg-slate-100">
+          <div
+            className="h-full bg-blue-600 transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
 
-          {!isLast ? (
+        <div className="p-6 sm:p-8 space-y-6">
+          <p className="text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed">
+            {question.questionText}
+          </p>
+
+          <div className="space-y-3">
+            {question.options.map((opt, idx) => {
+              const isSelected = selected === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectOption(idx)}
+                  className={`w-full flex items-center gap-3.5 text-left px-4 py-3.5 rounded-xl border-2 text-sm transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[#113285] bg-blue-50/80 text-[#113285] font-semibold shadow-xs'
+                      : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'
+                  }`}
+                >
+                  <span
+                    className={`shrink-0 w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center border ${
+                      isSelected
+                        ? 'bg-[#113285] border-[#113285] text-white'
+                        : 'bg-slate-100 border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {String.fromCharCode(65 + idx)}
+                  </span>
+                  <span className="leading-snug">{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between pt-5 border-t border-slate-100">
             <button
               type="button"
-              onClick={handleNext}
-              className="px-6 py-2.5 bg-[#113285] text-white rounded-lg text-sm font-medium hover:bg-blue-900"
+              disabled
+              className="px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-sm font-medium cursor-not-allowed"
             >
-              Next
+              ← Previous
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowConfirm(true)}
-              className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700"
-            >
-              Submit Exam
-            </button>
-          )}
+
+            {!isLast ? (
+              <button
+                type="button"
+                onClick={handleNext}
+                className="px-7 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Next Question →
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowConfirm(true)}
+                className="px-7 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                Submit Exam ✓
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
