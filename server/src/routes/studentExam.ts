@@ -178,7 +178,14 @@ router.get('/current', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  let attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub });
+  let attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  });
+  if (!attempt) {
+    attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub }).sort({ createdAt: -1 });
+  }
   if (!attempt) {
     res.status(404).json({ error: 'No active attempt' });
     return;
@@ -211,8 +218,12 @@ router.post('/answer', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub });
-  if (!attempt || attempt.status !== 'in_progress') {
+  const attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  });
+  if (!attempt) {
     res.status(409).json({ error: 'Attempt is not active' });
     return;
   }
@@ -274,8 +285,12 @@ router.post('/next', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub });
-  if (!attempt || attempt.status !== 'in_progress') {
+  const attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  });
+  if (!attempt) {
     res.status(409).json({ error: 'Attempt is not active' });
     return;
   }
@@ -325,9 +340,13 @@ router.post('/submit', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const attempt = await Attempt.findOne({ examId: exam._id, studentId: req.user!.sub });
+  const attempt = await Attempt.findOne({
+    examId: exam._id,
+    studentId: req.user!.sub,
+    status: 'in_progress',
+  });
   if (!attempt) {
-    res.status(404).json({ error: 'Attempt not found' });
+    res.status(404).json({ error: 'Active attempt not found' });
     return;
   }
 
