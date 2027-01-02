@@ -69,6 +69,7 @@ router.post('/register', authRateLimiter, async (req, res) => {
   const token = signToken({ sub: String(student._id), role: 'student', sessionId });
   res.cookie(STUDENT_COOKIE, token, cookieOptions());
   res.status(201).json({
+    token,
     student: {
       id: student._id,
       regNo: student.regNo,
@@ -108,6 +109,7 @@ router.post('/login', authRateLimiter, async (req, res) => {
   const token = signToken({ sub: String(student._id), role: 'student', sessionId });
   res.cookie(STUDENT_COOKIE, token, cookieOptions());
   res.json({
+    token,
     student: {
       id: student._id,
       regNo: student.regNo,

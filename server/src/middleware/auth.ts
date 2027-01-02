@@ -32,12 +32,22 @@ export function cookieOptions() {
   };
 }
 
+function extractToken(req: Request, cookieName: string): string | undefined {
+  const cookieToken = req.cookies?.[cookieName];
+  if (cookieToken) return cookieToken;
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return undefined;
+}
+
 export async function requireAdmin(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const token = req.cookies?.[ADMIN_COOKIE];
+  const token = extractToken(req, ADMIN_COOKIE);
   if (!token) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
@@ -66,7 +76,7 @@ export async function requireStudent(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const token = req.cookies?.[STUDENT_COOKIE];
+  const token = extractToken(req, STUDENT_COOKIE);
   if (!token) {
     res.status(401).json({ error: 'Unauthorized' });
     return;

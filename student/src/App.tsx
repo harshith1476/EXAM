@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, Link, useNavigate } from 'react-router-dom';
-import { apiFetch } from './api';
+import { apiFetch, setAuthToken } from './api';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ExamPage } from './pages/ExamPage';
@@ -25,10 +25,11 @@ function LoginPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
     setError('');
     setLoading(true);
     try {
-      const res = await apiFetch<{ student: StudentUser }>('/api/student/auth/login', {
+      const res = await apiFetch<{ token?: string; student: StudentUser }>('/api/student/auth/login', {
         method: 'POST',
         body: JSON.stringify({ regNo, password }),
       });
+      if (res.token) setAuthToken(res.token);
       onAuth(res.student);
       navigate('/');
     } catch (err) {
@@ -103,10 +104,11 @@ function RegisterPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
     setError('');
     setLoading(true);
     try {
-      const res = await apiFetch<{ student: StudentUser }>('/api/student/auth/register', {
+      const res = await apiFetch<{ token?: string; student: StudentUser }>('/api/student/auth/register', {
         method: 'POST',
         body: JSON.stringify({ regNo, name, section, password }),
       });
+      if (res.token) setAuthToken(res.token);
       onAuth(res.student);
       navigate('/');
     } catch (err) {
@@ -261,7 +263,8 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
   }, [mode, redirectSec]);
 
   async function handleLogout() {
-    await apiFetch('/api/student/auth/logout', { method: 'POST' });
+    await apiFetch('/api/student/auth/logout', { method: 'POST' }).catch(() => {});
+    setAuthToken(null);
     onLogout();
   }
 
