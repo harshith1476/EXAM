@@ -70,10 +70,6 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       }
     }
 
-    const allWindowsClosed =
-      exam.sectionWindows.length > 0 &&
-      exam.sectionWindows.every((w) => now > new Date(w.endTime));
-
     return {
       id: exam._id,
       title: exam.title,
@@ -85,7 +81,7 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       createdAt: exam.createdAt,
       window,
       availabilityState,
-      canReview: Boolean(attempt?.status === 'submitted' && allWindowsClosed),
+      canReview: Boolean(attempt?.status === 'submitted'),
       attempt,
     };
   });
@@ -463,23 +459,11 @@ router.post('/violation', async (req: AuthenticatedRequest, res) => {
   });
 });
 
-// Answer Review: only available AFTER all section windows for the exam have closed
+// Answer Review: available to the student once their attempt is submitted
 router.get('/:examId/review', async (req: AuthenticatedRequest, res) => {
   const exam = await Exam.findById(req.params.examId).lean();
   if (!exam) {
     res.status(404).json({ error: 'Exam not found' });
-    return;
-  }
-
-  const now = new Date();
-  const allWindowsClosed =
-    exam.sectionWindows.length > 0 &&
-    exam.sectionWindows.every((w) => now > new Date(w.endTime));
-
-  if (!allWindowsClosed) {
-    res.status(403).json({
-      error: 'Answer review is locked until the exam window closes for all students.',
-    });
     return;
   }
 
