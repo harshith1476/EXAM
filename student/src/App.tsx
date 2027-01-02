@@ -149,20 +149,29 @@ function RegisterPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Section</label>
-            <select
-              required
-              value={section}
-              onChange={(e) => setSection(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">Select Section (1–20)</option>
-              {Array.from({ length: 20 }, (_, i) => String(i + 1)).map((num) => (
-                <option key={num} value={num}>
-                  {num}
-                </option>
-              ))}
-            </select>
+            <label className="block text-sm font-medium text-slate-700 mb-2">
+              Section {section && <span className="ml-1.5 text-xs font-semibold text-[#113285]">(Selected: {section})</span>}
+            </label>
+            <div className="grid grid-cols-5 gap-2">
+              {Array.from({ length: 20 }, (_, i) => String(i + 1)).map((num) => {
+                const active = section === num;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setSection(num)}
+                    className={`py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#113285] border-[#113285] text-white shadow-xs'
+                        : 'bg-white border-slate-300 text-slate-700 hover:border-[#113285] hover:bg-blue-50'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+            </div>
+            <input type="text" required value={section} onChange={() => {}} className="sr-only" tabIndex={-1} />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Password (min 6 chars)</label>
