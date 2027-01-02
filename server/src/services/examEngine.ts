@@ -1,5 +1,8 @@
 import { Attempt, type IAttempt, type SubmitType } from '../models/Attempt.js';
 import { Exam, type IExam } from '../models/Exam.js';
+import { isDbConnected } from '../config/db.js';
+
+let abandonedJobRunning = false;
 
 export const GRACE_MS = 2000;
 
@@ -133,24 +136,37 @@ export function formatCurrentQuestionPayload(attempt: IAttempt, exam: IExam) {
  * remaining questions have all expired.
  */
 export async function submitAbandonedAttempts(): Promise<void> {
-  const exam = await Exam.findOne();
-  if (!exam) return;
+  if (abandonedJobRunning || !isDbConnected()) return;
+  abandonedJobRunning = true;
 
-  const activeAttempts = await Attempt.find({ status: 'in_progress' });
-  const now = new Date();
+  try {
+    const exams = await Exam.find().lean();
+    if (!exams.length) return;
+    const examMap = new Map(exams.map((e) => [String(e._id), e]));
 
-  for (const attempt of activeAttempts) {
-    const remaining = attempt.items.length - attempt.currentIndex;
-    const currentItem = attempt.items[attempt.currentIndex];
-    if (!currentItem?.deadline) continue;
+    const activeAttempts = await Attempt.find({ status: 'in_progress' });
+    const now = new Date();
 
-    const finalDeadlineMs =
-      currentItem.deadline.getTime() +
-      (remaining - 1) * exam.timePerQuestionSec * 1000 +
-      GRACE_MS;
+    for (const attempt of activeAttempts) {
+      const exam = examMap.get(String(attempt.examId));
+      if (!exam) continue;
+      const remaining = attempt.items.length - attempt.currentIndex;
+      const currentItem = attempt.items[attempt.currentIndex];
+      if (!currentItem?.deadline) continue;
 
-    if (now.getTime() > finalDeadlineMs) {
-      await finalizeAttempt(attempt, exam, 'abandoned');
+      const finalDeadlineMs =
+        currentItem.deadline.getTime() +
+        (remaining - 1) * exam.timePerQuestionSec * 1000 +
+        GRACE_MS;
+
+      if (now.getTime() > finalDeadlineMs) {
+        await finalizeAttempt(attempt, exam as unknown as IExam, 'abandoned');
+      }
     }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[Job:abandoned] Skipped due to DB error: ${msg}`);
+  } finally {
+    abandonedJobRunning = false;
   }
 }

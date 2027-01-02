@@ -30,6 +30,7 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
   const [error, setError] = useState('');
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [nowStr, setNowStr] = useState(() => new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }));
+  const [navigating, setNavigating] = useState(false);
   const advancingRef = useRef(false);
 
   function applyPayload(data: QuestionPayload) {
@@ -182,8 +183,9 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
   }
 
   async function handleNext() {
-    if (!question || advancingRef.current) return;
+    if (!question || advancingRef.current || navigating) return;
     advancingRef.current = true;
+    setNavigating(true);
     try {
       const nextQ = await apiFetch<QuestionPayload>('/api/student/exam/next', {
         method: 'POST',
@@ -193,6 +195,8 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
     } catch (err) {
       advancingRef.current = false;
       setError(err instanceof Error ? err.message : 'Failed to advance');
+    } finally {
+      setNavigating(false);
     }
   }
 
@@ -325,10 +329,11 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
             {!isLast ? (
               <button
                 type="button"
+                disabled={navigating}
                 onClick={handleNext}
-                className="px-7 py-2.5 bg-[#113285] hover:bg-blue-900 text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+                className="px-7 py-2.5 bg-[#113285] hover:bg-blue-900 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-semibold shadow-xs transition-colors cursor-pointer"
               >
-                Next Question →
+                {navigating ? 'Loading Next...' : 'Next Question →'}
               </button>
             ) : (
               <button

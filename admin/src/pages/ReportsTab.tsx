@@ -46,7 +46,10 @@ export function ReportsTab() {
   const [examId, setExamId] = useState('');
   const [section, setSection] = useState('');
   const [setName, setSetName] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [data, setData] = useState<ReportResponse | null>(null);
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   async function load() {
@@ -60,8 +63,36 @@ export function ReportsTab() {
   }
 
   useEffect(() => {
+    setPage(1);
     load().catch((e) => setError(e.message));
   }, [examId, section, setName]);
+
+  async function handleClearData(scope: 'attempts' | 'abandoned' | 'violations' | 'all') {
+    const labelMap = {
+      attempts: 'all submitted/active attempts',
+      abandoned: 'all abandoned attempts',
+      violations: 'all violation logs',
+      all: 'ALL attempts and violation logs (Admin account preserved)',
+    };
+    if (!window.confirm(`Are you sure you want to delete ${labelMap[scope]}?`)) {
+      return;
+    }
+    setError('');
+    setMessage('');
+    try {
+      const res = await apiFetch<{ deleted: Record<string, number> }>('/api/admin/reports/clear', {
+        method: 'DELETE',
+        body: JSON.stringify({ scope, examId: examId || undefined }),
+      });
+      const summary = Object.entries(res.deleted)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ');
+      setMessage(`Cleared (${summary}).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear data');
+    }
+  }
 
   function exportUrl(format: 'xlsx' | 'csv') {
     const params = new URLSearchParams({ format });
@@ -93,6 +124,20 @@ export function ReportsTab() {
           >
             Export CSV
           </a>
+          <button
+            type="button"
+            onClick={() => handleClearData('attempts')}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 cursor-pointer"
+          >
+            Clear Attempts
+          </button>
+          <button
+            type="button"
+            onClick={() => handleClearData('all')}
+            className="px-4 py-2 border border-red-300 bg-red-50 text-red-700 rounded-lg text-sm font-medium hover:bg-red-100 cursor-pointer"
+          >
+            Clear All Data
+          </button>
         </div>
       </div>
 
@@ -161,6 +206,7 @@ export function ReportsTab() {
         )}
       </div>
 
+      {message && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{message}</div>}
       {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
       {data && (
@@ -207,7 +253,9 @@ export function ReportsTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.rows.map((r) => (
+                {data.rows
+                  .slice((page - 1) * pageSize, page * pageSize)
+                  .map((r) => (
                   <tr key={`${r.examId}-${r.regNo}`}>
                     <td className="px-3 py-2.5 font-semibold">{r.rank}</td>
                     <td className="px-3 py-2.5 font-medium text-slate-900">{r.examTitle}</td>
@@ -249,6 +297,68 @@ export function ReportsTab() {
               </tbody>
             </table>
           </div>
+
+          {data.rows.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <span>Rows per page:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="rounded border border-slate-300 px-2 py-1 bg-white"
+                >
+                  {[10, 25, 50, 100].map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </select>
+                <span>
+                  Total: <strong>{data.rows.length}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage(1)}
+                  className="px-2.5 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  First
+                </button>
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Prev
+                </button>
+                <span className="px-2 font-semibold">
+                  Page {page} of {Math.max(1, Math.ceil(data.rows.length / pageSize))}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= Math.ceil(data.rows.length / pageSize)}
+                  onClick={() => setPage((p) => Math.min(Math.ceil(data.rows.length / pageSize), p + 1))}
+                  className="px-2.5 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= Math.ceil(data.rows.length / pageSize)}
+                  onClick={() => setPage(Math.ceil(data.rows.length / pageSize))}
+                  className="px-2.5 py-1 rounded border border-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Last
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

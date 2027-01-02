@@ -5,6 +5,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import { Exam } from '../models/Exam.js';
 import { Roster } from '../models/Roster.js';
 import { Attempt } from '../models/Attempt.js';
+import { Violation } from '../models/Violation.js';
 
 const router = Router();
 router.use(requireAdmin);
@@ -210,6 +211,33 @@ router.get('/export', async (req, res) => {
   );
   res.setHeader('Content-Disposition', `attachment; filename="report-${suffix}.xlsx"`);
   res.send(buf);
+});
+
+router.delete('/clear', async (req, res) => {
+  const scope = typeof req.body?.scope === 'string' ? req.body.scope : 'attempts';
+  const examId =
+    typeof req.body?.examId === 'string' && mongoose.isValidObjectId(req.body.examId)
+      ? new mongoose.Types.ObjectId(req.body.examId)
+      : undefined;
+
+  const attemptFilter: Record<string, unknown> = examId ? { examId } : {};
+
+  if (scope === 'abandoned') {
+    attemptFilter.submitType = 'abandoned';
+  }
+
+  const deleted: Record<string, number> = {};
+
+  if (scope === 'attempts' || scope === 'abandoned' || scope === 'all') {
+    const aRes = await Attempt.deleteMany(attemptFilter);
+    deleted.attempts = aRes.deletedCount;
+  }
+  if (scope === 'violations' || scope === 'all') {
+    const vRes = await Violation.deleteMany(examId ? { examId } : {});
+    deleted.violations = vRes.deletedCount;
+  }
+
+  res.json({ ok: true, scope, deleted });
 });
 
 export default router;
