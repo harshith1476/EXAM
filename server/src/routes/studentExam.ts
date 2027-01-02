@@ -52,9 +52,11 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
     }
   }
 
-  const examList = exams.map((exam) => {
-    const window = exam.sectionWindows.find((w) => w.section === student.section) || null;
-    const attempt = attemptByExam.get(String(exam._id)) || null;
+  const examList = exams
+    .filter((exam) => exam.sectionWindows.some((w) => w.section === student.section))
+    .map((exam) => {
+      const window = exam.sectionWindows.find((w) => w.section === student.section)!;
+      const attempt = attemptByExam.get(String(exam._id)) || null;
 
     let availabilityState: 'open' | 'upcoming' | 'expired' | 'unavailable' | 'unscheduled' =
       'unscheduled';

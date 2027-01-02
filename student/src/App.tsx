@@ -514,7 +514,7 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
             {/* All Published Exam Cards */}
             {!status?.exams || status.exams.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-                No examinations have been published yet.
+                No examinations are currently assigned to your section.
               </div>
             ) : (
               <div className="space-y-4">
