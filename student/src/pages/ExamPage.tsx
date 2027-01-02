@@ -178,7 +178,10 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
         }),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save answer');
+      // Do not replace the exam screen on transient autosave errors; let the student continue
+      setWarningMsg(
+        err instanceof Error ? `Note: ${err.message}` : 'Could not save selection. Please click again.'
+      );
     }
   }
 
@@ -194,7 +197,9 @@ export function ExamPage({ regNo, examId, onFinished }: ExamPageProps) {
       applyPayload(nextQ);
     } catch (err) {
       advancingRef.current = false;
-      setError(err instanceof Error ? err.message : 'Failed to advance');
+      setWarningMsg(
+        err instanceof Error ? `Note: ${err.message}` : 'Failed to advance. Please try again.'
+      );
     } finally {
       setNavigating(false);
     }
