@@ -12,6 +12,7 @@ interface SectionWindow {
 interface ExamConfig {
   _id?: string;
   title: string;
+  subjectName: string;
   questionCount: number;
   marksPerQuestion: number;
   timePerQuestionSec: number;
@@ -42,6 +43,7 @@ function fmtIst(iso: string): string {
 function defaultForm(): ExamConfig {
   return {
     title: '',
+    subjectName: '',
     questionCount: 40,
     marksPerQuestion: 0.5,
     timePerQuestionSec: 30,
@@ -100,6 +102,7 @@ export function ExamSettingsTab() {
     try {
       const payload = {
         title: form.title.trim(),
+        subjectName: form.subjectName.trim(),
         questionCount: form.questionCount,
         marksPerQuestion: form.marksPerQuestion,
         timePerQuestionSec: form.timePerQuestionSec,
@@ -130,6 +133,7 @@ export function ExamSettingsTab() {
     try {
       const payload = {
         title: form.title.trim(),
+        subjectName: form.subjectName.trim(),
         questionCount: form.questionCount,
         marksPerQuestion: form.marksPerQuestion,
         timePerQuestionSec: form.timePerQuestionSec,
@@ -156,6 +160,7 @@ export function ExamSettingsTab() {
     setEditingId(exam._id || null);
     setForm({
       title: exam.title,
+      subjectName: exam.subjectName || '',
       questionCount: exam.questionCount,
       marksPerQuestion: exam.marksPerQuestion,
       timePerQuestionSec: exam.timePerQuestionSec,
@@ -276,7 +281,7 @@ export function ExamSettingsTab() {
             )}
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Exam Title</label>
             <input
               type="text"
@@ -286,6 +291,27 @@ export function ExamSettingsTab() {
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Subject</label>
+            <input
+              type="text"
+              required
+              list="subject-options"
+              placeholder="Select or type subject"
+              value={form.subjectName}
+              onChange={(e) => setForm({ ...form, subjectName: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <datalist id="subject-options">
+              <option value="Operating Systems" />
+              <option value="Cloud Computing" />
+              <option value="Big Data Analytics" />
+              <option value="Natural Language Processing" />
+              <option value="Machine Learning" />
+              <option value="MLOps" />
+              <option value="Artificial Intelligence" />
+            </datalist>
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Question Count</label>
@@ -485,6 +511,11 @@ export function ExamSettingsTab() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <h4 className="text-base font-bold text-slate-900">{ex.title}</h4>
+                      {ex.subjectName && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
+                          {ex.subjectName}
+                        </span>
+                      )}
                       <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold uppercase ${badgeCls}`}>
                         {st === 'published' ? 'Open' : st}
                       </span>

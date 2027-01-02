@@ -10,6 +10,7 @@ export interface ISectionWindow {
 
 export interface IExam extends Document {
   title: string;
+  subjectName: string;
   questionCount: number;
   marksPerQuestion: number;
   timePerQuestionSec: number;
@@ -35,6 +36,7 @@ const sectionWindowSchema = new Schema<ISectionWindow>(
 const examSchema = new Schema<IExam>(
   {
     title: { type: String, required: true, trim: true, default: 'Timed MCQ Assessment' },
+    subjectName: { type: String, required: true, trim: true, default: 'General' },
     questionCount: { type: Number, required: true, default: 40, min: 1 },
     marksPerQuestion: { type: Number, required: true, default: 0.5, min: 0.25 },
     timePerQuestionSec: { type: Number, required: true, default: 30, min: 5 },

@@ -16,6 +16,7 @@ const sectionWindowSchema = z.object({
 
 const examPayloadSchema = z.object({
   title: z.string().trim().min(1, 'Exam title is required').max(150),
+  subjectName: z.string().trim().min(1, 'Subject is required').max(100),
   questionCount: z.coerce.number().int().min(1).max(200),
   marksPerQuestion: z.coerce.number().min(0.25).max(100),
   timePerQuestionSec: z.coerce.number().int().min(5).max(600),
@@ -65,6 +66,7 @@ router.post('/', async (req, res) => {
 
   const exam = await Exam.create({
     title: parsed.data.title,
+    subjectName: parsed.data.subjectName,
     questionCount: parsed.data.questionCount,
     marksPerQuestion: parsed.data.marksPerQuestion,
     timePerQuestionSec: parsed.data.timePerQuestionSec,
@@ -99,6 +101,7 @@ router.put('/', async (req, res) => {
 
   const exam = await Exam.create({
     title: parsed.data.title,
+    subjectName: parsed.data.subjectName,
     questionCount: parsed.data.questionCount,
     marksPerQuestion: parsed.data.marksPerQuestion,
     timePerQuestionSec: parsed.data.timePerQuestionSec,
@@ -138,6 +141,7 @@ router.put('/:id', async (req, res) => {
   }
 
   exam.title = parsed.data.title;
+  exam.subjectName = parsed.data.subjectName;
   exam.questionCount = parsed.data.questionCount;
   exam.marksPerQuestion = parsed.data.marksPerQuestion;
   exam.timePerQuestionSec = parsed.data.timePerQuestionSec;

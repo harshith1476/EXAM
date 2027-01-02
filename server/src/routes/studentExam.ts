@@ -72,10 +72,11 @@ router.get('/status', async (req: AuthenticatedRequest, res) => {
       }
     }
 
-    return {
-      id: exam._id,
-      title: exam.title,
-      questionCount: exam.questionCount,
+      return {
+        id: exam._id,
+        title: exam.title,
+        subjectName: exam.subjectName || 'General',
+        questionCount: exam.questionCount,
       marksPerQuestion: exam.marksPerQuestion,
       timePerQuestionSec: exam.timePerQuestionSec,
       violationLimit: exam.violationLimit,

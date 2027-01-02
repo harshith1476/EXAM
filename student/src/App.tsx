@@ -208,6 +208,7 @@ function RegisterPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
 interface StudentExamItem {
   id: string;
   title: string;
+  subjectName?: string;
   questionCount: number;
   marksPerQuestion: number;
   timePerQuestionSec: number;
@@ -544,6 +545,11 @@ function Dashboard({ user, onLogout }: { user: StudentUser; onLogout: () => void
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-lg font-bold text-slate-900">{ex.title}</h3>
+                            {ex.subjectName && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold">
+                                {ex.subjectName}
+                              </span>
+                            )}
                             <span className="px-2.5 py-0.5 rounded-full bg-[#113285] text-white text-xs font-bold uppercase tracking-wider">
                               {ex.window?.setName || 'SET A'}
                             </span>
