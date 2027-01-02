@@ -7,7 +7,10 @@ const router = Router();
 router.use(requireAdmin);
 
 const sectionSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, 'Section name must contain digits only (e.g. 9)'),
 });
 
 router.get('/', async (_req, res) => {

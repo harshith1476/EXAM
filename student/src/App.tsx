@@ -147,13 +147,16 @@ function RegisterPage({ onAuth }: { onAuth: (u: StudentUser) => void }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Section</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Section (digits only)</label>
             <input
               type="text"
               required
+              pattern="\d+"
+              inputMode="numeric"
+              title="Enter digits only (e.g. 9)"
               value={section}
-              onChange={(e) => setSection(e.target.value)}
-              placeholder="e.g. CSE-A"
+              onChange={(e) => setSection(e.target.value.replace(/\D/g, ''))}
+              placeholder="e.g. 9"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>

@@ -19,7 +19,10 @@ const router = Router();
 const registerSchema = z.object({
   regNo: z.string().trim().min(2).max(50),
   name: z.string().trim().min(2).max(100),
-  section: z.string().trim().min(1).max(30),
+  section: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, 'Section must contain digits only (e.g. 9)'),
   password: z.string().min(6).max(100),
 });
 
