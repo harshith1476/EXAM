@@ -17,16 +17,16 @@ export function Header({ rightSlot }: HeaderProps) {
           />
         </div>
 
-        {/* Center: EOS | E-EXAM ON O-OPERATING S-SYSTEM | Faculty */}
+        {/* Center: VEAS | VIGNAN EXAM & ASSESSMENT SYSTEM | Faculty */}
         <div className="flex items-center gap-3 sm:gap-4">
           <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#113285]">
-            EOS
+            VEAS
           </span>
           <div className="h-10 w-[2px] bg-[#113285]" />
           <div className="flex flex-col leading-tight text-[10px] sm:text-xs font-extrabold tracking-wide text-[#113285] uppercase">
-            <span>E-EXAM ON</span>
-            <span>O-OPERATING</span>
-            <span>S-SYSTEM</span>
+            <span>VIGNAN</span>
+            <span>EXAM &amp; ASSESSMENT</span>
+            <span>SYSTEM</span>
           </div>
           <div className="hidden sm:block h-10 w-[1px] bg-slate-300 mx-1" />
           <div className="hidden sm:flex flex-col leading-tight">

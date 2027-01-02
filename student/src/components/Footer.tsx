@@ -6,7 +6,7 @@ export function Footer() {
           © {new Date().getFullYear()} Vignan&apos;s Foundation for Science, Technology &amp; Research — Department of CSE
         </p>
         <p className="text-slate-500">
-          EOS (Exam Operating System) • Timed MCQ Assessment Portal
+          VEAS (Vignan Exam &amp; Assessment System) • Timed MCQ Assessment Portal
         </p>
       </div>
     </footer>

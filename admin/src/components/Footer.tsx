@@ -6,7 +6,7 @@ export function Footer() {
           © {new Date().getFullYear()} Vignan&apos;s Foundation for Science, Technology &amp; Research — Department of CSE
         </p>
         <p className="text-slate-500">
-          EOS (Exam Operating System) • Admin Control Portal
+          VEAS (Vignan Exam &amp; Assessment System) • Admin Control Portal
         </p>
       </div>
     </footer>
